@@ -44,7 +44,9 @@ exports.uploadAndExtract = async (req, res) => {
         sequences = Array.isArray(req.body.sequences) ? req.body.sequences : [req.body.sequences];
     }
 
-    const category = req.body.category || req.body.purpose || '';
+    const rawPurpose = req.body.uploadPurpose || req.body.purpose || '';
+    const uploadPurpose = String(rawPurpose).toLowerCase().trim() === 'approval' ? 'Approval' : 'Fabrication';
+    const category = req.body.category || rawPurpose || '';
 
     // STRICT Filter: Only Detail Sheets or Erection Sheets
     function getDrawingSheetCategory(testPath) {
@@ -105,6 +107,7 @@ exports.uploadAndExtract = async (req, res) => {
         uploadedBy,
         localSavePath,
         targetTransmittalNumber,
+        uploadPurpose,
         sequences,
         category,
         status: 'queued',

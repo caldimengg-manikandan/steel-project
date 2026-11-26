@@ -139,12 +139,55 @@ exports.listRfiExtractions = async (req, res) => {
             return res.json({ extractions: [] });
         }
 
-        const extractions = await RfiExtraction.find({ projectId })
+        const projectIdsToQuery = [projectId];
+        try {
+            let projName = req.scopedProject ? (req.scopedProject.name || req.scopedProject.projectName) : null;
+            if (!projName && mongoose.Types.ObjectId.isValid(projectId)) {
+                const p = await Project.findById(projectId).select('name projectName').lean();
+                if (p) projName = p.name || p.projectName;
+            }
+            if (projName) {
+                const cleanName = projName.trim();
+                const matchedInternal = await Project.find({
+                    $or: [
+                        { name: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+                        { projectName: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+                    ]
+                }).select('_id').lean();
+                matchedInternal.forEach(m => {
+                    if (!projectIdsToQuery.some(id => String(id) === String(m._id))) {
+                        projectIdsToQuery.push(m._id);
+                    }
+                });
+
+                const { getExternalProjects } = require('../services/externalProjectService');
+                const extRes = await getExternalProjects();
+                const extFound = (extRes.projects || []).find(p => (p.name || '').toLowerCase().trim() === cleanName.toLowerCase());
+                if (extFound && extFound.id && !projectIdsToQuery.some(id => String(id) === String(extFound.id))) {
+                    projectIdsToQuery.push(extFound.id);
+                }
+            }
+        } catch (linkErr) {
+            console.warn('[RfiController] Project link resolution warning:', linkErr.message);
+        }
+
+        const extractions = await RfiExtraction.find({ projectId: { $in: projectIdsToQuery } })
             .sort({ createdAt: -1 })
             .lean();
 
-        // Any RFI that has a response attachment uploaded must be considered closed
+        // Deduplicate extractions by originalFileName when querying across linked project IDs
+        const seenFiles = new Set();
+        const uniqueExtractions = [];
         for (const ext of extractions) {
+            const fKey = (ext.originalFileName || String(ext._id)).toLowerCase().trim();
+            if (!seenFiles.has(fKey)) {
+                seenFiles.add(fKey);
+                uniqueExtractions.push(ext);
+            }
+        }
+
+        // Any RFI that has a response attachment uploaded must be considered closed
+        for (const ext of uniqueExtractions) {
             if (Array.isArray(ext.rfis)) {
                 for (const r of ext.rfis) {
                     if (r.responseAttachmentUrl || r.responseAttachmentName || r.responseAttachmentGridFsId || r.responseAttachmentStorageGatewayPath) {
@@ -154,7 +197,7 @@ exports.listRfiExtractions = async (req, res) => {
             }
         }
 
-        res.json({ extractions });
+        res.json({ extractions: uniqueExtractions });
     } catch (err) {
         console.error('[RfiController] list error:', err);
         res.status(500).json({ error: 'Failed to fetch RFI extractions.' });

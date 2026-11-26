@@ -47,6 +47,86 @@ function getParentDrawingRoot(drawingNoOrFilename) {
     return { root: clean, suffix: null };
 }
 
+function cleanRastironDescription(text, isErection = false, drawingNo = '') {
+    if (!text) return '';
+    let s = String(text).trim();
+    if (s.toUpperCase() === 'DELETED' || s.toUpperCase() === 'DELETE') {
+        return 'DELETED';
+    }
+
+    const metaLabels = '(?:CUSTOMER|PROJECT(?:\\s*NO)?|LOCATION|PROJ\\s*NO|JOB\\s*NO|SHEET(?:\\s*NO)?|DWG(?:\\s*NO)?|ARCH(?:ITECT)?|ENGR|ENGINEER|CONTRACTOR|GENERAL\\s+CONTRACTOR|DATE|SCALE|REV(?:ISION)?|DRAWN(?:\\s*BY)?|CHECKED(?:\\s*BY)?|DETAILED(?:\\s*BY)?|APP\'?D|CHKD|DWN)';
+    
+    // 1. Try DWG/DRAWING/SHEET DESCRIPTION anchor first
+    const descRegex = new RegExp('(?:(?:DWG|DRAWING|SHEET)\\s+)?DESCRIPTION\\s*[:.\\s]+(.*?)(?=\\n|\\b' + metaLabels + '\\s*[:\\-]|$)', 'is');
+    const mDesc = s.match(descRegex);
+    if (mDesc && mDesc[1] && mDesc[1].trim()) {
+        s = mDesc[1].trim();
+    } else {
+        // 2. Process line by line if multi-line block
+        const lines = s.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const validLines = [];
+        const metaRegex = new RegExp('^(?:' + metaLabels + ')\\s*[:\\-]', 'i');
+        const headerWords = new Set(['BILL OF MATERIAL', 'BILL OF MATERIALS', 'QTY', 'QUANTITY', 'MARK', 'MK', 'DESCRIPTION', 'DESCRIPTON', 'LENGTH', 'WEIGHT', 'WT', 'REMARKS', 'ITEM', 'PIECE', 'TOTAL']);
+
+        for (const l of lines) {
+            if (metaRegex.test(l)) continue;
+            if (/\b\d{4,5}\b/.test(l) && /\b(?:RD|ST|AVE|BLVD|DR|WAY|LANE|TX|SAN\s+ANTONIO)\b/i.test(l)) continue;
+            if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(l)) continue;
+            if (headerWords.has(l.toUpperCase())) continue;
+            if (/^(?:W\d+X\d+|HSS\d+|L\d+X\d+|PL\d+|C\d+X\d+|MC\d+|WT\d+X\d+)\b/i.test(l)) continue;
+            if (/^\d+[\'-]\d+.*["']$/.test(l) || /^\d+\s*(?:LBS|#|KG)$/i.test(l)) continue;
+            validLines.push(l);
+        }
+        if (validLines.length > 0) {
+            s = validLines.join(' ');
+        }
+    }
+
+    // 3. Strip any metadata labels that got concatenated inline
+    const inlineMetaRegex = new RegExp('\\b' + metaLabels + '\\s*[:\\-].*', 'i');
+    s = s.replace(inlineMetaRegex, '').trim();
+
+    // 4. Remove leading punctuation, symbols, colons, dots, bullets
+    s = s.replace(/^[\s.\-:#/•|]+/, '').trim();
+    s = s.replace(/[\s.\-:#/•|]+$/, '').trim();
+
+    // 5. Remove drawing number if embedded
+    if (drawingNo) {
+        const escapedDno = drawingNo.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const dnoRegex = new RegExp('\\b' + escapedDno + '\\b', 'gi');
+        s = s.replace(dnoRegex, '').trim();
+    }
+
+    // 6. For detail sheets: if description has member type + sizes/dimensions, keep the member type
+    const memberTypes = [
+        'FRAME', 'BEAM', 'COLUMN', 'ANGLE', 'PLATE', 'TUBE', 'CHANNEL', 'BRACE', 'BRACING',
+        'STAIR', 'LADDER', 'TRUSS', 'POST', 'STRUT', 'CANOPY', 'LINTEL', 'LOOSE LINTEL',
+        'CLIP', 'CLIP ANGLE', 'BASE PLATE', 'CAP PLATE', 'SHEAR TAB', 'GUSSET', 'GUSSET PLATE',
+        'SAG ROD', 'TIE ROD', 'EMBED', 'EMBED PLATE', 'BOLLARD', 'RAILING', 'HANDRAIL',
+        'GRATING', 'DECK', 'DECKING', 'BEARING PLATE'
+    ];
+    for (const mt of memberTypes) {
+        const mtRegex = new RegExp('^(' + mt + ')\\b', 'i');
+        const mMt = s.match(mtRegex);
+        if (mMt) {
+            const rest = s.slice(mMt[0].length).trim();
+            if (/\b(?:W\d+|HSS|L\d+|PL|\d+[\'-]|\d+#|\d+\s*REQD)\b/i.test(rest) || rest.length === 0) {
+                s = mMt[1].toUpperCase();
+            }
+            break;
+        }
+    }
+
+    // 7. Discard if just generic labels
+    const genericLabels = new Set(['NONE', 'N/A', 'NO', 'DESCRIPTION', 'DESCRIPTON', 'TITLE', 'DWG DESCRIPTION', 'DRAWING DESCRIPTION', '.']);
+    if (genericLabels.has(s.toUpperCase())) {
+        return '';
+    }
+
+    s = s.replace(/\s+/g, ' ').trim();
+    return s;
+}
+
 /**
  * _downloadFromGridFS
  * Downloads a file from Atlas to a local path (temp)
@@ -561,14 +641,12 @@ async function _callPythonBridge(pdfPath, originalFileName = '', clientName = ''
         let finalDescription = aiData.drawing_description || '';
 
         if (isRastiron) {
+            const dwgCandidate = aiData.drawing_no || fileName;
+            finalDescription = cleanRastironDescription(finalDescription, isErection, dwgCandidate);
+
             if (isErection) {
                 // Rule 1: Erection sheet files - preserve title block description if present, do not clear
-                let cleanDwgDesc = (aiData.drawing_description || '').trim().replace(/^[\s\.\:\-]+/, '').trim();
-                if (cleanDwgDesc && !['NONE', 'N/A', '.', 'DESCRIPTION', 'DESCRIPTON'].includes(cleanDwgDesc.toUpperCase())) {
-                    finalDescription = cleanDwgDesc;
-                } else {
-                    finalDescription = '';
-                }
+                finalDescription = cleanRastironDescription(finalDescription, true, dwgCandidate);
             } else if (aiData.is_deleted || aiData.bom_empty || (finalDescription || '').toUpperCase() === 'DELETED') {
                 // Rule 2: If the bill of materials box is empty, the drawing description should be shown as DELETED.
                 console.log(`[Rastiron Rule 2] Empty Bill of Materials detected for "${fileName}". Description set to DELETED.`);
@@ -577,7 +655,6 @@ async function _callPythonBridge(pdfPath, originalFileName = '', clientName = ''
                 // Rule 3: If there is no bill of materials box entirely:
                 // If it is a variant child drawing (e.g. B9A, B9B, B3A), inherit description from base parent (e.g. B9, B3).
                 if (!finalDescription && projectId) {
-                    const dwgCandidate = aiData.drawing_no || fileName;
                     const { root: parentRoot, suffix } = getParentDrawingRoot(dwgCandidate);
                     if (suffix && parentRoot) {
                         try {
@@ -588,7 +665,7 @@ async function _callPythonBridge(pdfPath, originalFileName = '', clientName = ''
                                 status: 'completed'
                             }).lean();
                             if (parentDoc && parentDoc.extractedFields && parentDoc.extractedFields.drawingTitle) {
-                                finalDescription = parentDoc.extractedFields.drawingTitle;
+                                finalDescription = cleanRastironDescription(parentDoc.extractedFields.drawingTitle, false, parentRoot);
                                 console.log(`[Rastiron Rule 3 / Parent Inheritance] "${fileName}" inherited description "${finalDescription}" from base parent "${parentRoot}".`);
                             }
                         } catch (pErr) {
@@ -600,6 +677,8 @@ async function _callPythonBridge(pdfPath, originalFileName = '', clientName = ''
                     console.log(`[Rastiron Rule 3] No Bill of Materials box detected for "${fileName}". Description left empty.`);
                     finalDescription = '';
                 }
+            } else {
+                finalDescription = cleanRastironDescription(finalDescription, false, dwgCandidate);
             }
         }
 

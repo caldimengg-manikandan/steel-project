@@ -29,10 +29,48 @@ exports.getReportDraft = async (req, res) => {
             }
         }
         
+        const projectIdsToQuery = [projectId];
+        try {
+            const Project = require('../models/Project');
+            let projName = null;
+            if (mongoose.Types.ObjectId.isValid(projectId)) {
+                const p = await Project.findById(projectId).select('name projectName').lean();
+                if (p) projName = p.name || p.projectName;
+            }
+            if (!projName) {
+                const { getExternalProjects } = require('../services/externalProjectService');
+                const extRes = await getExternalProjects();
+                const extFound = (extRes.projects || []).find(ep => String(ep.id) === String(projectId));
+                if (extFound) projName = extFound.name;
+            }
+            if (projName) {
+                const cleanName = projName.trim();
+                const matchedInternal = await Project.find({
+                    $or: [
+                        { name: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+                        { projectName: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+                    ]
+                }).select('_id').lean();
+                matchedInternal.forEach(m => {
+                    if (!projectIdsToQuery.some(id => String(id) === String(m._id))) {
+                        projectIdsToQuery.push(m._id);
+                    }
+                });
+                const { getExternalProjects } = require('../services/externalProjectService');
+                const extRes = await getExternalProjects();
+                const extFound = (extRes.projects || []).find(ep => (ep.name || '').toLowerCase().trim() === cleanName.toLowerCase());
+                if (extFound && extFound.id && !projectIdsToQuery.some(id => String(id) === String(extFound.id))) {
+                    projectIdsToQuery.push(extFound.id);
+                }
+            }
+        } catch (err) {
+            console.warn('[RfiReportController] Link resolution warning:', err.message);
+        }
+
         // Fetch auto-fetch data concurrently
         const [rfisResult, cdrfisResult] = await Promise.allSettled([
-            RfiExtraction.find({ projectId }),
-            CdrfiExtraction.find({ projectId })
+            RfiExtraction.find({ projectId: { $in: projectIdsToQuery } }),
+            CdrfiExtraction.find({ projectId: { $in: projectIdsToQuery } })
         ]);
 
         const rfiExtractions = rfisResult.status === 'fulfilled' ? rfisResult.value : [];
@@ -60,13 +98,19 @@ exports.getReportDraft = async (req, res) => {
             }
         });
         
-        // Flatten RFIs from extractions
+        // Flatten RFIs from extractions (deduplicated by originalFileName)
         const rfis = [];
+        const seenRfiFiles = new Set();
         rfiExtractions.forEach(ext => {
+            const fKey = (ext.originalFileName || String(ext._id)).toLowerCase().trim();
+            if (seenRfiFiles.has(fKey)) return;
+            seenRfiFiles.add(fKey);
+
             if (ext.rfis && Array.isArray(ext.rfis)) {
                 ext.rfis.forEach(rfi => {
+                    const rfiObj = typeof rfi.toObject === 'function' ? rfi.toObject() : rfi;
                     rfis.push({
-                        ...rfi.toObject(),
+                        ...rfiObj,
                         originalFileName: ext.originalFileName,
                         sentDate: ext.createdAt
                     });

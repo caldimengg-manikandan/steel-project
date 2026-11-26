@@ -60,6 +60,7 @@ export async function uploadDrawing(
 
     if (purpose) {
         form.append('purpose', purpose);
+        form.append('uploadPurpose', purpose);
     }
 
     const res = await fetch(`${BASE}/extractions/${String(projectId)}/upload`, {
