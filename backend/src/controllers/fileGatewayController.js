@@ -27,6 +27,9 @@ function getErrorStatus(err) {
 const DrawingExtraction = require('../models/DrawingExtraction');
 const RfiExtraction = require('../models/RfiExtraction');
 const CdrfiExtraction = require('../models/CdrfiExtraction');
+const Project = require('../models/Project');
+const path = require('path');
+const fs = require('fs');
 
 /**
  * GET /api/files/browse?path=<relativePath>
@@ -45,10 +48,11 @@ exports.browse = async (req, res) => {
             console.warn('[FileGateway] Storage Agent browse failed, falling back to DB:', err.message);
         }
 
-        // Database Fallback: ONLY reconstruct folder view from Extraction records
-        // IF the Storage Agent is offline, disconnected, or threw an error.
-        if (agentBrowseFailed && requestedPath) {
-            const pathRegex = new RegExp('^' + requestedPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/');
+        // Ensure Extraction records (Drawings, RFIs, CDRFIs) are always seamlessly merged into the folder view
+        if (requestedPath) {
+            const cleanReqPath = requestedPath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+            const pathRegex = new RegExp('^' + cleanReqPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/', 'i');
+            
             const [drawingDocs, rfiDocs, cdrfiDocs] = await Promise.all([
                 DrawingExtraction.find({ storageGatewayPath: { $regex: pathRegex } }).lean(),
                 RfiExtraction.find({ storageGatewayPath: { $regex: pathRegex } }).lean(),
@@ -61,10 +65,14 @@ exports.browse = async (req, res) => {
             const mergeDocs = (docs) => {
                 docs.forEach(d => {
                     if (!d.storageGatewayPath) return;
-                    const relPath = d.storageGatewayPath.replace(requestedPath + '/', '');
-                    if (!relPath || relPath.startsWith('/')) return;
+                    const cleanStoragePath = d.storageGatewayPath.replace(/\\/g, '/');
+                    if (!cleanStoragePath.toLowerCase().startsWith(cleanReqPath.toLowerCase() + '/')) return;
                     
-                    const parts = relPath.split('/');
+                    const relPath = cleanStoragePath.slice(cleanReqPath.length + 1);
+                    if (!relPath) return;
+                    
+                    const parts = relPath.split('/').filter(Boolean);
+                    if (parts.length === 0) return;
                     const name = parts[0];
                     const isFile = parts.length === 1;
 
@@ -83,6 +91,49 @@ exports.browse = async (req, res) => {
             mergeDocs(drawingDocs);
             mergeDocs(rfiDocs);
             mergeDocs(cdrfiDocs);
+
+            // Project-scoped RFI folder & file fallback:
+            // When browsing inside a project (e.g. "Projects/2121 VIRGINIA AVENUE"),
+            // guarantee the 'RFIs' folder is shown alongside other sheet folders,
+            // and when inside "Projects/2121 VIRGINIA AVENUE/RFIs", show all project RFIs.
+            const pathSegments = cleanReqPath.split('/').filter(Boolean);
+            if (pathSegments.length >= 2 && pathSegments[0].toLowerCase() === 'projects') {
+                const projFolderName = pathSegments[1];
+                const projPattern = '^' + projFolderName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[_ ]/g, '[_ ]') + '$';
+                const matchingProjects = await Project.find({ name: { $regex: new RegExp(projPattern, 'i') } }).select('_id name').lean();
+                const projectIds = matchingProjects.map(p => p._id);
+
+                if (projectIds.length > 0) {
+                    const isProjectRoot = pathSegments.length === 2;
+                    const isRfiFolder = pathSegments.length === 3 && pathSegments[2].toLowerCase() === 'rfis';
+
+                    if (isProjectRoot) {
+                        const hasRfis = await RfiExtraction.exists({ projectId: { $in: projectIds } });
+                        if (hasRfis && !dbEntriesMap['RFIs']) {
+                            dbEntriesMap['RFIs'] = {
+                                name: 'RFIs',
+                                type: 'directory',
+                                size: null,
+                                modified: new Date().toISOString()
+                            };
+                        }
+                    } else if (isRfiFolder) {
+                        const projRfis = await RfiExtraction.find({ projectId: { $in: projectIds } }).lean();
+                        projRfis.forEach(r => {
+                            const fileName = r.originalFileName || `RFI_${r._id}.pdf`;
+                            if (!dbEntriesMap[fileName]) {
+                                dbEntriesMap[fileName] = {
+                                    name: fileName,
+                                    type: 'file',
+                                    size: r.fileSize || 0,
+                                    modified: (r.createdAt || new Date()).toISOString(),
+                                    uploadedBy: r.uploadedBy
+                                };
+                            }
+                        });
+                    }
+                }
+            }
             
             entries = Object.values(dbEntriesMap);
         }
@@ -160,8 +211,34 @@ exports.info = async (req, res) => {
             return res.status(400).json({ error: 'path query parameter is required.' });
         }
 
-        const fileInfo = await storageGateway.getFileInfo(req.query.path);
-        res.json(fileInfo);
+        try {
+            const fileInfo = await storageGateway.getFileInfo(req.query.path);
+            return res.json(fileInfo);
+        } catch (sgErr) {
+            const fileName = path.basename(req.query.path);
+            const query = {
+                $or: [
+                    { storageGatewayPath: req.query.path },
+                    { originalFileName: fileName }
+                ]
+            };
+            const [rfiDoc, drawingDoc, cdrfiDoc] = await Promise.all([
+                RfiExtraction.findOne(query).lean(),
+                DrawingExtraction.findOne(query).lean(),
+                CdrfiExtraction.findOne(query).lean()
+            ]);
+            const doc = rfiDoc || drawingDoc || cdrfiDoc;
+            if (doc) {
+                return res.json({
+                    name: doc.originalFileName || fileName,
+                    size: doc.fileSize || 0,
+                    modified: doc.createdAt || new Date(),
+                    type: 'file',
+                    uploadedBy: doc.uploadedBy
+                });
+            }
+            throw sgErr;
+        }
     } catch (err) {
         console.error('[FileGateway] Info error:', err.message);
         res.status(getErrorStatus(err)).json({ error: err.message });
@@ -179,22 +256,80 @@ exports.download = async (req, res) => {
             return res.status(400).json({ error: 'path query parameter is required.' });
         }
 
-        const { stream, contentType, contentLength, contentDisposition } =
-            await storageGateway.getFileStream(req.query.path);
+        try {
+            const { stream, contentType, contentLength, contentDisposition } =
+                await storageGateway.getFileStream(req.query.path);
 
-        // Forward headers from the agent
-        if (contentType) res.setHeader('Content-Type', contentType);
-        if (contentLength) res.setHeader('Content-Length', contentLength);
-        if (contentDisposition) res.setHeader('Content-Disposition', contentDisposition);
+            // Forward headers from the agent
+            if (contentType) res.setHeader('Content-Type', contentType);
+            if (contentLength) res.setHeader('Content-Length', contentLength);
+            if (contentDisposition) res.setHeader('Content-Disposition', contentDisposition);
 
-        stream.on('error', (err) => {
-            console.error('[FileGateway] Stream error:', err.message);
-            if (!res.headersSent) {
-                res.status(502).json({ error: 'Failed to stream file from storage.' });
+            stream.on('error', (err) => {
+                console.error('[FileGateway] Stream error:', err.message);
+                if (!res.headersSent) {
+                    res.status(502).json({ error: 'Failed to stream file from storage.' });
+                }
+            });
+
+            return stream.pipe(res);
+        } catch (sgErr) {
+            console.warn('[FileGateway] Storage Agent download failed, checking DB fallback:', sgErr.message);
+
+            const fileName = path.basename(req.query.path);
+            const query = {
+                $or: [
+                    { storageGatewayPath: req.query.path },
+                    { originalFileName: fileName }
+                ]
+            };
+
+            const [rfiDoc, drawingDoc, cdrfiDoc] = await Promise.all([
+                RfiExtraction.findOne(query).lean(),
+                DrawingExtraction.findOne(query).lean(),
+                CdrfiExtraction.findOne(query).lean()
+            ]);
+
+            const doc = rfiDoc || drawingDoc || cdrfiDoc;
+            if (doc) {
+                // 1. GridFS fallback
+                if (doc.gridFsFileId) {
+                    try {
+                        const { getBucket } = require('../utils/gridfs');
+                        const bucket = getBucket();
+                        const mongoose = require('mongoose');
+                        if (bucket) {
+                            res.setHeader('Content-Type', 'application/pdf');
+                            res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.originalFileName || fileName)}"`);
+                            const downloadStream = bucket.openDownloadStream(new mongoose.Types.ObjectId(doc.gridFsFileId));
+                            return downloadStream.pipe(res);
+                        }
+                    } catch (gfsErr) {
+                        console.warn('[FileGateway] GridFS stream fallback failed:', gfsErr.message);
+                    }
+                }
+
+                // 2. Local disk fallback
+                if (doc.fileUrl) {
+                    const baseUploadName = path.basename(doc.fileUrl.replace(/\\/g, '/'));
+                    const candidates = [
+                        path.join(__dirname, '../../uploads/steel-dms-uploads', baseUploadName),
+                        path.join(__dirname, '../../uploads', baseUploadName),
+                        path.isAbsolute(doc.fileUrl) ? doc.fileUrl : path.join(__dirname, '../../', doc.fileUrl)
+                    ];
+
+                    for (const candidate of candidates) {
+                        if (fs.existsSync(candidate)) {
+                            res.setHeader('Content-Type', 'application/pdf');
+                            res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.originalFileName || fileName)}"`);
+                            return fs.createReadStream(candidate).pipe(res);
+                        }
+                    }
+                }
             }
-        });
 
-        stream.pipe(res);
+            throw sgErr;
+        }
     } catch (err) {
         console.error('[FileGateway] Download error:', err.message);
         res.status(getErrorStatus(err)).json({ error: err.message });
