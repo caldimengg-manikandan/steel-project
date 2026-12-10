@@ -545,6 +545,7 @@ export default function AdminProjects() {
     const [isCreateSowCollapsed, setIsCreateSowCollapsed] = useState<boolean>(false);
     const [editSowInput, setEditSowInput] = useState<string>('');
     const [editSowNameInput, setEditSowNameInput] = useState<string>('');
+    const [editingSowRowIdx, setEditingSowRowIdx] = useState<number | null>(null);
     const [teams, setTeams] = useState<Team[]>([]);
     const [showAdditionalSowFields, setShowAdditionalSowFields] = useState<boolean>(false);
     const [createdHistoricalProject, setCreatedHistoricalProject] = useState<any | null>(null);
@@ -1116,7 +1117,7 @@ export default function AdminProjects() {
             {/* ── Create Modal ── */}
             {showCreate && (
                 <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCreate(false) }}>
-                    <div className="modal modal-lg" style={{ maxWidth: '1050px', width: '95vw' }} onClick={(e) => e.stopPropagation()}>
+                    <div className="modal modal-lg compact-modal" style={{ maxWidth: '960px', width: '95vw' }} onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <span className="modal-title">Create New Project</span>
                             <button className="modal-close" onClick={() => setShowCreate(false)}><IconClose /></button>
@@ -1866,7 +1867,7 @@ export default function AdminProjects() {
             {/* ── Edit Modal ── */}
             {editTarget && (
                 <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) { setEditTarget(null); setModalError(''); } }}>
-                    <div className="modal modal-lg" style={{ maxWidth: '1050px', width: '95vw' }} onClick={(e) => e.stopPropagation()}>
+                    <div className="modal modal-lg compact-modal" style={{ maxWidth: '960px', width: '95vw' }} onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <span className="modal-title">{editMode === 'sequences' ? `Manage Sequences: ${editTarget.name}` : 'Edit Project'}</span>
                             <button className="modal-close" onClick={() => { setEditTarget(null); setModalError(''); }}><IconClose /></button>
@@ -2080,8 +2081,10 @@ export default function AdminProjects() {
                                                 </div>
                                             </div>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                                  {editTarget.scopeOfWork.map((item, idx) => (
-                                                      <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 6 }}>
+                                                  {editTarget.scopeOfWork.map((item, idx) => {
+                                                      const isRowEditing = editingSowRowIdx === idx;
+                                                      return (
+                                                      <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', background: isRowEditing ? '#f8faff' : '#ffffff', border: isRowEditing ? '1px solid var(--color-primary, #2563eb)' : '1px solid #cbd5e1', borderRadius: 6 }}>
                                                           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                                                               <div style={{ flex: 2 }}>
                                                                   <label style={{ fontSize: 10, fontWeight: 700, color: '#475569', display: 'block', marginBottom: 2 }}>Name</label>
@@ -2102,29 +2105,14 @@ export default function AdminProjects() {
                                                                   <input
                                                                       type="number"
                                                                       className="form-control form-control-sm"
-                                                                      value={item.percentage || ''}
+                                                                      value={item.percentage ?? ''}
+                                                                      disabled={!isRowEditing}
+                                                                      style={!isRowEditing ? { backgroundColor: '#f8fafc', cursor: 'not-allowed' } : undefined}
                                                                       onChange={(e) => {
-                                                                          const newVal = Number(e.target.value);
+                                                                          const raw = e.target.value;
+                                                                          const newVal = raw === '' ? ('' as any) : Number(raw);
                                                                           const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                          const oldVal = newSow[idx].percentage || 0;
                                                                           newSow[idx] = { ...newSow[idx], percentage: newVal };
-                                                                          
-                                                                          // Re-calculate other SOW percentages to maintain 100% total if needed
-                                                                          // As per user request: if new is 20, old 100 should become 80.
-                                                                          // Proportionally adjust the others so the sum becomes 100.
-                                                                          let otherSum = 0;
-                                                                          for(let i=0; i<newSow.length; i++) {
-                                                                              if (i !== idx) otherSum += (newSow[i].percentage || 0);
-                                                                          }
-                                                                          if (otherSum > 0) {
-                                                                              const targetOtherSum = 100 - newVal;
-                                                                              for(let i=0; i<newSow.length; i++) {
-                                                                                  if (i !== idx) {
-                                                                                      newSow[i].percentage = Number(((newSow[i].percentage || 0) * (targetOtherSum / otherSum)).toFixed(2));
-                                                                                  }
-                                                                              }
-                                                                          }
-
                                                                           setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                       }}
                                                                   />
@@ -2134,12 +2122,15 @@ export default function AdminProjects() {
                                                                   <input
                                                                       type="number"
                                                                       className="form-control form-control-sm"
-                                                                      value={item.approval || ''}
+                                                                      value={item.approval ?? ''}
                                                                       min="0"
                                                                       max="100"
+                                                                      disabled={!isRowEditing}
+                                                                      style={!isRowEditing ? { backgroundColor: '#f8fafc', cursor: 'not-allowed' } : undefined}
                                                                       onChange={(e) => {
+                                                                          const raw = e.target.value;
                                                                           const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                          newSow[idx] = { ...newSow[idx], approval: Number(e.target.value) };
+                                                                          newSow[idx] = { ...newSow[idx], approval: raw === '' ? ('' as any) : Number(raw) };
                                                                           setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                       }}
                                                                   />
@@ -2149,15 +2140,29 @@ export default function AdminProjects() {
                                                                   <input
                                                                       type="number"
                                                                       className="form-control form-control-sm"
-                                                                      value={item.fabrication || ''}
+                                                                      value={item.fabrication ?? ''}
                                                                       min="0"
                                                                       max="100"
+                                                                      disabled={!isRowEditing}
+                                                                      style={!isRowEditing ? { backgroundColor: '#f8fafc', cursor: 'not-allowed' } : undefined}
                                                                       onChange={(e) => {
+                                                                          const raw = e.target.value;
                                                                           const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                          newSow[idx] = { ...newSow[idx], fabrication: Number(e.target.value) };
+                                                                          newSow[idx] = { ...newSow[idx], fabrication: raw === '' ? ('' as any) : Number(raw) };
                                                                           setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                       }}
                                                                   />
+                                                              </div>
+                                                              <div style={{ flexShrink: 0, marginTop: 14 }}>
+                                                                  <button
+                                                                      type="button"
+                                                                      className={isRowEditing ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+                                                                      onClick={() => setEditingSowRowIdx(isRowEditing ? null : idx)}
+                                                                      title={isRowEditing ? 'Done editing this row' : 'Edit this row'}
+                                                                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 64, justifyContent: 'center' }}
+                                                                  >
+                                                                      <IconEdit /> {isRowEditing ? 'Done' : 'Edit'}
+                                                                  </button>
                                                               </div>
                                                           </div>
                                                           
@@ -2267,7 +2272,8 @@ export default function AdminProjects() {
                                                               </div>
                                                           )}
                                                       </div>
-                                                  ))}
+                                                      );
+                                                  })}
                                               </div>
                                               <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', paddingRight: 10 }}>
                                                   <div style={{ fontSize: 13, fontWeight: 700, color: '#475569' }}>

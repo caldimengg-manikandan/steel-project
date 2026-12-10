@@ -295,6 +295,24 @@ exports.sendMessage = async (req, res) => {
 
     const messageObj = message.toObject();
 
+    // Persist in-app notifications for all other participants so they appear in Notification Bell
+    try {
+        const Notification = require('../../models/Notification');
+        const recipientIds = conversation.participants.filter(pId => pId.toString() !== userId);
+        if (recipientIds.length > 0) {
+            const notifDocs = recipientIds.map(pId => ({
+                user: pId,
+                title: `New message from ${senderName}`,
+                body: preview ? preview.slice(0, 140) : 'Sent you a message',
+                type: 'activity',
+                read: false,
+            }));
+            await Notification.insertMany(notifDocs);
+        }
+    } catch (notifErr) {
+        console.warn('[Chat] Notification create warning:', notifErr.message);
+    }
+
     // Broadcast message to conversation room and to participant user rooms
     try {
         const io = getSocketIO();
@@ -308,6 +326,11 @@ exports.sendMessage = async (req, res) => {
                         conversationId: conversation._id,
                         lastMessage: messageObj,
                         unreadCount: unreadMap.get(pIdStr) || 1,
+                    });
+                    io.to(`user:${pIdStr}`).emit('new_notification', {
+                        title: `New message from ${senderName}`,
+                        body: preview ? preview.slice(0, 140) : 'Sent you a message',
+                        type: 'activity',
                     });
                 }
             });

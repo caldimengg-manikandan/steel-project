@@ -4367,3 +4367,201 @@ textarea.form-control {
 .excel-table th, .excel-table td { border: 1px solid var(--color-border); }
 .excel-table input.form-control { border: none; background: transparent; }
 .excel-table input.form-control:focus { outline: none; box-shadow: none; }
+
+/* ─── Smooth Navigation & Interactive Hover Enhancements Across All Modules ─── */
+html {
+  scroll-behavior: smooth;
+}
+
+* {
+  scroll-behavior: smooth;
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.main-content > * {
+  animation: pageFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+a,
+button,
+[role="button"],
+input,
+select,
+textarea,
+.form-control,
+.filter-select,
+.search-input,
+.sidebar-nav-item,
+.sidebar-nav-item svg,
+.tab-item,
+.btn,
+.card,
+.stat-card,
+.client-card,
+.contact-card,
+.badge,
+.dropdown-item,
+.modal,
+table tbody tr {
+  transition:
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.sidebar:not(.collapsed) .sidebar-nav-item:hover {
+  transform: translateX(3px);
+}
+
+.sidebar-nav-item:hover svg {
+  transform: scale(1.06);
+}
+
+.sidebar-toggle-btn:hover {
+  transform: scale(1.08);
+}
+
+.sidebar.collapsed .sidebar-toggle-btn:hover {
+  transform: rotate(180deg) scale(1.08);
+}
+
+.tab-item:hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):hover,
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):active,
+.btn:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.stat-card:hover,
+.client-card:hover,
+.contact-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.card:hover {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.table-wrapper,
+div[style*="overflowX: 'auto'"],
+div[style*="overflow-x: auto"] {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.table-wrapper::-webkit-scrollbar,
+div[style*="overflow-x: auto"]::-webkit-scrollbar {
+  height: 7px;
+  width: 7px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 99px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}
+
+table thead th,
+table tbody td {
+  transition:
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+table tbody tr:hover {
+  background-color: var(--color-bg-hover, rgba(37, 99, 235, 0.05));
+}
+
+table tbody tr:hover td {
+  background-color: var(--color-bg-hover, rgba(37, 99, 235, 0.05));
+}
+
+.dropdown-item:hover {
+  background-color: var(--color-bg-hover, rgba(37, 99, 235, 0.06));
+  transform: translateX(2px);
+}
+
+.form-control:hover:not(:disabled),
+.filter-select:hover:not(:disabled),
+.search-input:hover:not(:disabled) {
+  border-color: var(--color-primary, #2563eb);
+}
+
+/* ─── Compact Project Form Modal ───────────────────────────── */
+.modal.compact-modal .modal-header {
+  padding: 12px 18px;
+}
+
+.modal.compact-modal .modal-title {
+  font-size: 15px;
+}
+
+.modal.compact-modal .modal-body {
+  padding: 14px 18px;
+  font-size: 12.5px;
+}
+
+.modal.compact-modal .form-group {
+  margin-bottom: 10px;
+}
+
+.modal.compact-modal .form-label {
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+
+.modal.compact-modal .form-control {
+  font-size: 12.5px;
+  padding: 6px 10px;
+  min-height: 32px;
+}
+
+.modal.compact-modal textarea.form-control {
+  min-height: 58px;
+}
+
+.modal.compact-modal label[style*="padding"] {
+  font-size: 12px;
+  padding: 7px 10px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  * {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

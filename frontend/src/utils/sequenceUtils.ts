@@ -16,6 +16,7 @@ export interface DerivedSequenceItem {
     name: string;
     approvalDate?: string | Date | null;
     fabricationDate?: string | Date | null;
+    bfaDate?: string | Date | null;
     source?: string;
     sowIndex?: number;
     seqIndex?: number;

@@ -52,17 +52,16 @@ function NotificationBell() {
             if (prefs.inAppNotifications === false) inAppNotifications = false;
         } catch { }
 
-        if (!inAppNotifications) return;
+        if (!inAppNotifications || !token) return;
 
-        if (token) {
-            const BASE = import.meta.env.VITE_API_URL || '/steel/api';
+        const BASE = import.meta.env.VITE_API_URL || '/steel/api';
+        const loadNotifications = () => {
             fetch(`${BASE}/notifications`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             })
                 .then(res => res.json())
                 .then(data => {
                     if (data.notifications) {
-                        // Map backend data to UI icons
                         const mapped = data.notifications.map((n: any) => ({
                             ...n,
                             id: n._id,
@@ -73,7 +72,15 @@ function NotificationBell() {
                     }
                 })
                 .catch(err => console.error('Failed to fetch notifications:', err));
-        }
+        };
+
+        loadNotifications();
+        const interval = setInterval(loadNotifications, 15000);
+        window.addEventListener('steel-notification-refresh', loadNotifications);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener('steel-notification-refresh', loadNotifications);
+        };
     }, [token]);
 
     const handleMarkAllRead = async (e: React.MouseEvent) => {

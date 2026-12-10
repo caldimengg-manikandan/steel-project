@@ -28,6 +28,19 @@ export const ChatWidgetLauncher: React.FC = () => {
     const isPublicPage = location.pathname === '/login' || location.pathname === '/';
     const shouldRender = isAuthenticated && Boolean(user) && !isPublicPage;
 
+    // Update browser tab title when unread messages arrive
+    useEffect(() => {
+        const baseTitle = 'Steel DMS';
+        if (unreadCount > 0) {
+            document.title = `(${unreadCount}) New Message${unreadCount > 1 ? 's' : ''} — ${baseTitle}`;
+        } else {
+            document.title = baseTitle;
+        }
+        return () => {
+            document.title = baseTitle;
+        };
+    }, [unreadCount]);
+
     // Handle ESC key to close
     useEffect(() => {
         function handleKeyDown(e: KeyboardEvent) {

@@ -518,7 +518,8 @@ async function updateProject(req, res) {
             status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
             deadline: s.deadline || null,
             approvalDate: s.approvalDate ? new Date(s.approvalDate) : today,
-            fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null
+            fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
+            bfaDate: s.bfaDate ? new Date(s.bfaDate) : null
         }));
     }
     if (scopeOfWork !== undefined && Array.isArray(scopeOfWork)) {
@@ -530,13 +531,15 @@ async function updateProject(req, res) {
             status: s.status || 'Yet to Start',
             approvalDate: s.approvalDate ? new Date(s.approvalDate) : (s.approvalDate === null ? null : today),
             fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
+            bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
             deadline: s.deadline ? new Date(s.deadline) : null,
             sequences: Array.isArray(s.sequences) ? s.sequences.map((seq, seqIdx) => ({
                 name: (seq.name || '').trim() || `SEQ ${String(seqIdx + 1).padStart(2, '0')}`,
                 status: seq.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: seq.deadline || null,
                 approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : today,
-                fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null
+                fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null,
+                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null
             })) : []
         }));
         project.scopeOfWork = rebalanceSowPercentages(mappedSow);
@@ -550,13 +553,15 @@ async function updateProject(req, res) {
             status: s.status || 'Yet to Start',
             approvalDate: s.approvalDate ? new Date(s.approvalDate) : (s.approvalDate === null ? null : today),
             fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
+            bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
             deadline: s.deadline ? new Date(s.deadline) : null,
             sequences: Array.isArray(s.sequences) ? s.sequences.map((seq, seqIdx) => ({
                 name: (seq.name || '').trim() || `SEQ ${String(seqIdx + 1).padStart(2, '0')}`,
                 status: seq.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: seq.deadline || null,
                 approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : today,
-                fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null
+                fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null,
+                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null
             })) : []
         }));
     }
@@ -569,7 +574,8 @@ async function updateProject(req, res) {
                 status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: s.deadline || null,
                 approvalDate: s.approvalDate ? new Date(s.approvalDate) : today,
-                fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null
+                fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
+                bfaDate: s.bfaDate ? new Date(s.bfaDate) : null
             }));
         }
     }

@@ -69,6 +69,10 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     }, [calculateTotalUnread]);
 
     useEffect(() => {
+        loadConversations();
+    }, [loadConversations]);
+
+    useEffect(() => {
         if (isOpen) {
             loadConversations();
             requestNotificationPermission();
@@ -94,6 +98,9 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             // If message is from someone else and this conversation is not currently active, increment unread
             if (message.senderId !== currentUserId && activeConversation?._id !== message.conversationId) {
                 target.unreadCount = (target.unreadCount || 0) + 1;
+            }
+            if (message.senderId !== currentUserId) {
+                window.dispatchEvent(new CustomEvent('steel-notification-refresh'));
             }
 
             // Move to top of list
@@ -139,6 +146,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             calculateTotalUnread(updated);
             return updated;
         });
+        window.dispatchEvent(new CustomEvent('steel-notification-refresh'));
     }, [loadConversations, calculateTotalUnread]);
 
     const handleConversationCreated = useCallback((newConv: Conversation) => {

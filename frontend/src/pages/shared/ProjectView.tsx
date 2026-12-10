@@ -1718,215 +1718,221 @@ export default function ProjectView() {
                             {!derivedSequences || derivedSequences.length === 0 ? (
                                 <div className="text-muted" style={{ fontSize: 13, padding: '12px 0' }}>No sequences defined for this project.</div>
                             ) : (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
-                                    {derivedSequences.map((seq, idx) => {
-                                        const isDone = seq.status === 'Completed';
-                                        const isHold = seq.status === 'Hold' || seq.status === 'On Hold' || seq.parentStatus === 'Hold' || seq.parentStatus === 'On Hold' || seq.sowStatus === 'Hold' || seq.sowStatus === 'On Hold';
-                                        const canEditSequences = (isAdmin || project.myPermission === 'editor' || project.myPermission === 'admin') && !isHold;
-                                        
-                                        const handleUpdateSequence = async (updates: Partial<typeof seq>) => {
-                                            if (!id || !project) return;
-                                            if (!canEditSequences) {
-                                                showMessage('Permission Denied', 'Only editors or admins can update sequences.', 'error');
-                                                return;
-                                            }
-                                            
-                                            try {
-                                                if (seq.source === 'sow') {
-                                                    const updatedSow = [...(project.scopeOfWork || [])];
-                                                    const sIdx = seq.sowIndex ?? 0;
-                                                    const qIdx = seq.seqIndex ?? 0;
-                                                    const updatedSeqs = [...(updatedSow[sIdx]?.sequences || [])];
-                                                    const currentSeq = updatedSeqs[qIdx] || {};
-                                                    const nextStatus = updates.status !== undefined ? updates.status : currentSeq.status;
-                                                    updatedSeqs[qIdx] = { 
-                                                        ...currentSeq, 
-                                                        ...updates,
-                                                        status: nextStatus
-                                                    } as any;
-                                                    if (updatedSow[sIdx]) updatedSow[sIdx].sequences = updatedSeqs;
-                                                    setProject({ ...project, scopeOfWork: updatedSow });
-                                                    await updateProjectScopeOfWork(id, updatedSow);
-                                                } else if (seq.source === 'additionalSow') {
-                                                    const updatedAddSow = [...(project.additionalScopeOfWork || [])];
-                                                    const sIdx = seq.sowIndex ?? 0;
-                                                    const qIdx = seq.seqIndex ?? 0;
-                                                    const updatedSeqs = [...(updatedAddSow[sIdx]?.sequences || [])];
-                                                    const currentSeq = updatedSeqs[qIdx] || {};
-                                                    const nextStatus = updates.status !== undefined ? updates.status : currentSeq.status;
-                                                    updatedSeqs[qIdx] = { 
-                                                        ...currentSeq, 
-                                                        ...updates,
-                                                        status: nextStatus
-                                                    } as any;
-                                                    if (updatedAddSow[sIdx]) updatedAddSow[sIdx].sequences = updatedSeqs;
-                                                    setProject({ ...project, additionalScopeOfWork: updatedAddSow });
-                                                    await updateProjectAdditionalScopeOfWork(id, updatedAddSow);
-                                                } else if (seq.source === 'project') {
-                                                    const newSeqs = [...(project.sequences || [])];
-                                                    const qIdx = seq.seqIndex ?? 0;
-                                                    const currentSeq = newSeqs[qIdx] || {};
-                                                    const nextStatus = updates.status !== undefined ? updates.status : currentSeq.status;
-                                                    newSeqs[qIdx] = { 
-                                                        ...currentSeq, 
-                                                        ...updates,
-                                                        status: nextStatus
-                                                    } as any;
-                                                    setProject({ ...project, sequences: newSeqs });
-                                                    await updateProjectSequences(id, newSeqs);
-                                                } else if (seq.source === 'sow-fallback') {
-                                                    let updatedSow = [...(rebalancedScopeOfWork || [])];
-                                                    const sIdx = seq.sowIndex ?? 0;
-                                                    const targetSow = updatedSow[sIdx] || {};
-                                                    const nextStatus = updates.status !== undefined ? updates.status : targetSow.status;
-                                                    updatedSow[sIdx] = { 
-                                                        ...targetSow, 
-                                                        status: (nextStatus as any),
-                                                        approvalDate: (updates.approvalDate !== undefined ? updates.approvalDate : targetSow.approvalDate) as any,
-                                                        fabricationDate: (updates.fabricationDate !== undefined ? updates.fabricationDate : targetSow.fabricationDate) as any
-                                                    } as any;
-                                                    updatedSow = rebalanceSowPercentages(updatedSow);
-                                                    setProject({ ...project, scopeOfWork: updatedSow });
-                                                    await updateProjectScopeOfWork(id, updatedSow);
+                                <div style={{ overflowX: 'auto', border: '1px solid var(--color-border-light)', borderRadius: 'var(--radius-lg)' }}>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ background: 'var(--color-table-header-bg)', borderBottom: '1px solid var(--color-border-light)' }}>
+                                                <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>SOW</th>
+                                                <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Sequence</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Approval Date</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>BFA</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Fabrication Date</th>
+                                                <th style={{ padding: '10px 12px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {derivedSequences.map((seq, idx) => {
+                                                const isDone = seq.status === 'Completed';
+                                                const isHold = seq.status === 'Hold' || seq.status === 'On Hold' || seq.parentStatus === 'Hold' || seq.parentStatus === 'On Hold' || seq.sowStatus === 'Hold' || seq.sowStatus === 'On Hold';
+                                                const canEditSequences = (isAdmin || project.myPermission === 'editor' || project.myPermission === 'admin') && !isHold;
+
+                                                // Split display into SOW and Sequence columns cleanly
+                                                let sowLabel = '—';
+                                                let seqLabel = seq.name;
+                                                if (seq.source === 'sow-fallback') {
+                                                    sowLabel = seq.name;
+                                                    seqLabel = '—';
+                                                } else if (seq.source === 'sow' || seq.source === 'additionalSow') {
+                                                    const match = String(seq.name || '').match(/^(.+?)\s*\((.+)\)$/);
+                                                    if (match) {
+                                                        seqLabel = match[1].trim();
+                                                        sowLabel = match[2].trim();
+                                                    }
                                                 }
-                                                await fetchData(true);
-                                            } catch (err: any) {
-                                                showMessage('Error', `Failed to update sequence: ${err.message}`, 'error');
-                                                await fetchData(true);
-                                            }
-                                        };
-                                        return (
-                                            <div
-                                                key={idx}
-                                                style={{
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    padding: '12px 16px',
-                                                    background: isHold ? '#fffdf7' : isDone ? 'var(--color-success-bg)' : 'var(--color-bg-card)',
-                                                    border: isHold ? '1.5px dashed #f59e0b' : `1px solid ${isDone ? 'var(--color-success-bg)' : 'var(--color-border-light)'}`,
-                                                    borderRadius: 'var(--radius-lg)',
-                                                    boxShadow: isHold ? 'none' : 'var(--shadow-xs)',
-                                                    opacity: isHold ? 0.65 : 1,
-                                                    transition: 'all 0.15s',
-                                                    gap: 12,
-                                                    position: 'relative',
-                                                }}
-                                            >
-                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                                                    {/* Sequence name with status dot */}
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-                                                        <div style={{
-                                                            width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-                                                            background: isHold ? '#f59e0b' : isDone ? 'var(--color-success-mid)' : 'var(--color-border)',
-                                                            boxShadow: isHold ? '0 0 0 3px #fef3c7' : isDone ? '0 0 0 3px var(--color-success-bg)' : 'none',
-                                                        }} />
-                                                        <span style={{
-                                                            fontWeight: 700, fontSize: 13,
-                                                            color: isHold ? '#92400e' : 'var(--color-text-primary)',
-                                                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                                        }}>{seq.name}</span>
-                                                        {isHold && (
-                                                            <span style={{
-                                                                fontSize: 10,
-                                                                fontWeight: 700,
-                                                                padding: '2px 8px',
-                                                                borderRadius: 99,
-                                                                background: '#fef3c7',
-                                                                color: '#b45309',
-                                                                border: '1px solid #f59e0b',
-                                                                textTransform: 'uppercase',
+
+                                                const handleUpdateSequence = async (updates: Partial<typeof seq>) => {
+                                                    if (!id || !project) return;
+                                                    if (!canEditSequences) {
+                                                        showMessage('Permission Denied', 'Only editors or admins can update sequences.', 'error');
+                                                        return;
+                                                    }
+
+                                                    try {
+                                                        if (seq.source === 'sow') {
+                                                            const updatedSow = [...(project.scopeOfWork || [])];
+                                                            const sIdx = seq.sowIndex ?? 0;
+                                                            const qIdx = seq.seqIndex ?? 0;
+                                                            const updatedSeqs = [...(updatedSow[sIdx]?.sequences || [])];
+                                                            const currentSeq = updatedSeqs[qIdx] || {};
+                                                            const nextStatus = updates.status !== undefined ? updates.status : currentSeq.status;
+                                                            updatedSeqs[qIdx] = {
+                                                                ...currentSeq,
+                                                                ...updates,
+                                                                status: nextStatus
+                                                            } as any;
+                                                            if (updatedSow[sIdx]) updatedSow[sIdx].sequences = updatedSeqs;
+                                                            setProject({ ...project, scopeOfWork: updatedSow });
+                                                            await updateProjectScopeOfWork(id, updatedSow);
+                                                        } else if (seq.source === 'additionalSow') {
+                                                            const updatedAddSow = [...(project.additionalScopeOfWork || [])];
+                                                            const sIdx = seq.sowIndex ?? 0;
+                                                            const qIdx = seq.seqIndex ?? 0;
+                                                            const updatedSeqs = [...(updatedAddSow[sIdx]?.sequences || [])];
+                                                            const currentSeq = updatedSeqs[qIdx] || {};
+                                                            const nextStatus = updates.status !== undefined ? updates.status : currentSeq.status;
+                                                            updatedSeqs[qIdx] = {
+                                                                ...currentSeq,
+                                                                ...updates,
+                                                                status: nextStatus
+                                                            } as any;
+                                                            if (updatedAddSow[sIdx]) updatedAddSow[sIdx].sequences = updatedSeqs;
+                                                            setProject({ ...project, additionalScopeOfWork: updatedAddSow });
+                                                            await updateProjectAdditionalScopeOfWork(id, updatedAddSow);
+                                                        } else if (seq.source === 'project') {
+                                                            const newSeqs = [...(project.sequences || [])];
+                                                            const qIdx = seq.seqIndex ?? 0;
+                                                            const currentSeq = newSeqs[qIdx] || {};
+                                                            const nextStatus = updates.status !== undefined ? updates.status : currentSeq.status;
+                                                            newSeqs[qIdx] = {
+                                                                ...currentSeq,
+                                                                ...updates,
+                                                                status: nextStatus
+                                                            } as any;
+                                                            setProject({ ...project, sequences: newSeqs });
+                                                            await updateProjectSequences(id, newSeqs);
+                                                        } else if (seq.source === 'sow-fallback') {
+                                                            let updatedSow = [...(rebalancedScopeOfWork || [])];
+                                                            const sIdx = seq.sowIndex ?? 0;
+                                                            const targetSow = updatedSow[sIdx] || {};
+                                                            const nextStatus = updates.status !== undefined ? updates.status : targetSow.status;
+                                                            updatedSow[sIdx] = {
+                                                                ...targetSow,
+                                                                status: (nextStatus as any),
+                                                                approvalDate: (updates.approvalDate !== undefined ? updates.approvalDate : targetSow.approvalDate) as any,
+                                                                fabricationDate: (updates.fabricationDate !== undefined ? updates.fabricationDate : targetSow.fabricationDate) as any,
+                                                                bfaDate: (updates.bfaDate !== undefined ? updates.bfaDate : targetSow.bfaDate) as any
+                                                            } as any;
+                                                            updatedSow = rebalanceSowPercentages(updatedSow);
+                                                            setProject({ ...project, scopeOfWork: updatedSow });
+                                                            await updateProjectScopeOfWork(id, updatedSow);
+                                                        }
+                                                        await fetchData(true);
+                                                    } catch (err: any) {
+                                                        showMessage('Error', `Failed to update sequence: ${err.message}`, 'error');
+                                                        await fetchData(true);
+                                                    }
+                                                };
+
+                                                return (
+                                                    <tr
+                                                        key={idx}
+                                                        style={{
+                                                            borderBottom: '1px solid var(--color-border-light)',
+                                                            background: isHold ? 'rgba(254, 243, 199, 0.25)' : isDone ? 'rgba(220, 252, 231, 0.35)' : 'transparent',
+                                                            opacity: isHold ? 0.65 : 1,
+                                                        }}
+                                                    >
+                                                        <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                                <div style={{
+                                                                    width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
+                                                                    background: isHold ? '#f59e0b' : isDone ? 'var(--color-success-mid)' : 'var(--color-border)',
+                                                                    boxShadow: isHold ? '0 0 0 3px #fef3c7' : isDone ? '0 0 0 3px var(--color-success-bg)' : 'none',
+                                                                }} />
+                                                                <span style={{
+                                                                    fontWeight: 700, fontSize: 13,
+                                                                    color: isHold ? '#92400e' : 'var(--color-text-primary)',
+                                                                }}>{sowLabel}</span>
+                                                                {isHold && (
+                                                                    <span style={{
+                                                                        fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
+                                                                        background: '#fef3c7', color: '#b45309', border: '1px solid #f59e0b',
+                                                                        textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0
+                                                                    }}>
+                                                                        ⏸ On Hold
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                        <td style={{ padding: '10px 12px', fontWeight: 600, fontSize: 13, color: seqLabel === '—' ? 'var(--color-text-muted)' : 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
+                                                            {seqLabel}
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'center' }}>
+                                                            <input
+                                                                type="date"
+                                                                className="form-control form-control-sm"
+                                                                style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
+                                                                onChange={(e) => handleUpdateSequence({ approvalDate: e.target.value })}
+                                                                disabled={isHold || !canEditSequences}
+                                                            />
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'center' }}>
+                                                            <input
+                                                                type="date"
+                                                                className="form-control form-control-sm"
+                                                                style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                value={seq.bfaDate ? String(seq.bfaDate).split('T')[0] : ''}
+                                                                onChange={(e) => handleUpdateSequence({ bfaDate: e.target.value })}
+                                                                disabled={isHold || !canEditSequences}
+                                                            />
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'center' }}>
+                                                            <input
+                                                                type="date"
+                                                                className="form-control form-control-sm"
+                                                                style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
+                                                                onChange={(e) => handleUpdateSequence({ fabricationDate: e.target.value })}
+                                                                disabled={isHold || !canEditSequences}
+                                                            />
+                                                        </td>
+                                                        <td style={{ padding: '10px 14px', textAlign: 'center' }}>
+                                                            <div style={{
                                                                 display: 'inline-flex',
-                                                                alignItems: 'center',
-                                                                gap: 4,
-                                                                flexShrink: 0
+                                                                background: 'var(--color-bg-page)',
+                                                                border: '1px solid var(--color-border)',
+                                                                borderRadius: 99,
+                                                                padding: 3,
+                                                                gap: 2,
                                                             }}>
-                                                                ⏸ On Hold
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    {/* Toggle pill */}
-                                                    <div style={{
-                                                        display: 'flex',
-                                                        flexShrink: 0,
-                                                        background: 'var(--color-bg-page)',
-                                                        border: '1px solid var(--color-border)',
-                                                        borderRadius: 99,
-                                                        padding: 3,
-                                                        gap: 2,
-                                                    }}>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleUpdateSequence({ status: 'Not Completed' })}
-                                                            disabled={isHold || !canEditSequences}
-                                                            style={{
-                                                                padding: '3px 10px',
-                                                                borderRadius: 99,
-                                                                fontSize: 10,
-                                                                fontWeight: 700,
-                                                                border: 'none',
-                                                                cursor: (isHold || !canEditSequences) ? 'not-allowed' : 'pointer',
-                                                                transition: 'all 0.15s',
-                                                                background: !isDone ? 'var(--color-danger-mid)' : 'transparent',
-                                                                color: !isDone ? 'white' : 'var(--color-text-muted)',
-                                                                boxShadow: !isDone ? '0 1px 4px rgba(220,38,38,0.3)' : 'none',
-                                                                letterSpacing: 0.2,
-                                                                opacity: (isHold || !canEditSequences) ? 0.5 : 1,
-                                                            }}
-                                                        >
-                                                            Pending
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleUpdateSequence({ status: 'Completed', fabricationDate: seq.fabricationDate || new Date().toISOString(), approvalDate: seq.approvalDate || new Date().toISOString() })}
-                                                            disabled={isHold || !canEditSequences}
-                                                            style={{
-                                                                padding: '3px 10px',
-                                                                borderRadius: 99,
-                                                                fontSize: 10,
-                                                                fontWeight: 700,
-                                                                border: 'none',
-                                                                cursor: (isHold || !canEditSequences) ? 'not-allowed' : 'pointer',
-                                                                transition: 'all 0.15s',
-                                                                background: isDone ? 'var(--color-success-mid)' : 'transparent',
-                                                                color: isDone ? 'white' : 'var(--color-text-muted)',
-                                                                boxShadow: isDone ? '0 1px 4px rgba(220,38,38,0.3)' : 'none',
-                                                                letterSpacing: 0.2,
-                                                                opacity: (isHold || !canEditSequences) ? 0.5 : 1,
-                                                            }}
-                                                        >
-                                                            ✓ Done
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                                                    <div>
-                                                        <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', marginBottom: 4 }}>Approval Date</label>
-                                                        <input
-                                                            type="date"
-                                                            className="form-control form-control-sm"
-                                                            style={{ height: 28, fontSize: 11, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
-                                                            value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                            onChange={(e) => handleUpdateSequence({ approvalDate: e.target.value })}
-                                                            disabled={isHold || !canEditSequences}
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', display: 'block', marginBottom: 4 }}>Fabrication Date</label>
-                                                        <input
-                                                            type="date"
-                                                            className="form-control form-control-sm"
-                                                            style={{ height: 28, fontSize: 11, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
-                                                            value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                            onChange={(e) => handleUpdateSequence({ fabricationDate: e.target.value })}
-                                                            disabled={isHold || !canEditSequences}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleUpdateSequence({ status: 'Not Completed' })}
+                                                                    disabled={isHold || !canEditSequences}
+                                                                    style={{
+                                                                        padding: '3px 10px', borderRadius: 99, fontSize: 10, fontWeight: 700, border: 'none',
+                                                                        cursor: (isHold || !canEditSequences) ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
+                                                                        background: !isDone ? 'var(--color-danger-mid)' : 'transparent',
+                                                                        color: !isDone ? 'white' : 'var(--color-text-muted)',
+                                                                        boxShadow: !isDone ? '0 1px 4px rgba(220,38,38,0.3)' : 'none',
+                                                                        letterSpacing: 0.2, opacity: (isHold || !canEditSequences) ? 0.5 : 1,
+                                                                    }}
+                                                                >
+                                                                    Pending
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleUpdateSequence({ status: 'Completed', fabricationDate: seq.fabricationDate || new Date().toISOString(), approvalDate: seq.approvalDate || new Date().toISOString() })}
+                                                                    disabled={isHold || !canEditSequences}
+                                                                    style={{
+                                                                        padding: '3px 10px', borderRadius: 99, fontSize: 10, fontWeight: 700, border: 'none',
+                                                                        cursor: (isHold || !canEditSequences) ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
+                                                                        background: isDone ? 'var(--color-success-mid)' : 'transparent',
+                                                                        color: isDone ? 'white' : 'var(--color-text-muted)',
+                                                                        boxShadow: isDone ? '0 1px 4px rgba(22,163,74,0.3)' : 'none',
+                                                                        letterSpacing: 0.2, opacity: (isHold || !canEditSequences) ? 0.5 : 1,
+                                                                    }}
+                                                                >
+                                                                    ✓ Done
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
                                 </div>
                             )}
 

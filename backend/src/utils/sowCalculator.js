@@ -168,7 +168,8 @@ function extractEffectiveSequences(project) {
                     parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
                     deadline: seq?.deadline || null,
                     approvalDate: seq?.approvalDate || sow.approvalDate || defaultAppDate,
-                    fabricationDate: seq?.fabricationDate || null
+                    fabricationDate: seq?.fabricationDate || null,
+                    bfaDate: seq?.bfaDate || null
                 });
             });
         }
@@ -185,7 +186,8 @@ function extractEffectiveSequences(project) {
                     parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
                     deadline: sow.deadline || null,
                     approvalDate: sow.approvalDate || defaultAppDate,
-                    fabricationDate: sow.fabricationDate || null
+                    fabricationDate: sow.fabricationDate || null,
+                    bfaDate: sow.bfaDate || null
                 });
             }
         });
@@ -206,7 +208,8 @@ function extractEffectiveSequences(project) {
                 parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
                 deadline: sow.deadline || null,
                 approvalDate: sow.approvalDate || defaultAppDate,
-                fabricationDate: sow.fabricationDate || null
+                fabricationDate: sow.fabricationDate || null,
+                bfaDate: sow.bfaDate || null
             };
         });
 }

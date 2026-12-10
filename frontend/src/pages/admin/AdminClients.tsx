@@ -4,7 +4,7 @@ import { useMessage } from '../../context/MessageContext';
 import type { Client, ClientContact } from '../../types';
 import { 
     IconPlus, IconTrash, IconUsers, IconBuilding, IconSearch, 
-    IconEdit, IconFilter, IconClose, IconUpload
+    IconEdit, IconFilter, IconClose, IconUpload, IconEye
 } from '../../components/Icons';
 
 export const formatUSAPhone = (input: string): string => {
@@ -33,6 +33,7 @@ export default function AdminClients() {
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingClient, setEditingClient] = useState<Client | null>(null);
+    const [viewingClient, setViewingClient] = useState<Client | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'inactive'>('all');
     
@@ -252,6 +253,9 @@ export default function AdminClients() {
                         </div>
 
                         <div className="client-card-footer">
+                            <button className="btn btn-secondary btn-sm" onClick={() => setViewingClient(client)}>
+                                <IconEye /> View
+                            </button>
                             <button className="btn btn-secondary btn-sm" onClick={() => handleOpenModal(client)}>
                                 <IconEdit /> Edit
                             </button>
@@ -270,6 +274,81 @@ export default function AdminClients() {
                     </div>
                     <h3 style={{ color: 'var(--color-text-primary)' }}>No clients found</h3>
                     <p style={{ color: 'var(--color-text-muted)', fontSize: 14 }}>Try adjusting your search or filters</p>
+                </div>
+            )}
+
+            {/* View Client Modal */}
+            {viewingClient && (
+                <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewingClient(null); }}>
+                    <div className="modal" style={{ maxWidth: 640, borderRadius: 16 }} onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header" style={{ padding: '20px 24px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                <div className="client-icon-box">
+                                    <IconBuilding />
+                                </div>
+                                <div>
+                                    <h3 className="modal-title" style={{ margin: 0 }}>{viewingClient.name}</h3>
+                                    <span className={`client-status-badge status-${viewingClient.status || 'active'}`} style={{ marginTop: 4, display: 'inline-block' }}>
+                                        {viewingClient.status || 'active'}
+                                    </span>
+                                </div>
+                            </div>
+                            <button className="modal-close" onClick={() => setViewingClient(null)}><IconClose /></button>
+                        </div>
+                        <div className="modal-body" style={{ padding: '24px' }}>
+                            <div className="contact-section-label" style={{ marginBottom: 14 }}>
+                                <IconUsers /> Contact Personnel ({viewingClient.contacts.length})
+                            </div>
+
+                            {viewingClient.contacts.length === 0 ? (
+                                <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-text-muted)', background: 'var(--color-bg-page)', borderRadius: 12 }}>
+                                    No contact persons listed.
+                                </div>
+                            ) : (
+                                <div style={{ maxHeight: '50vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingRight: 4 }}>
+                                    {viewingClient.contacts.map((contact, idx) => (
+                                        <div key={idx} style={{
+                                            padding: 16,
+                                            background: 'var(--color-bg-page)',
+                                            borderRadius: 12,
+                                            border: '1px solid var(--color-border-light)',
+                                            display: 'flex',
+                                            alignItems: 'flex-start',
+                                            gap: 14
+                                        }}>
+                                            <div className="contact-avatar" style={{ flexShrink: 0 }}>{getInitials(contact.name || 'NA')}</div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                                    <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--color-text-primary)' }}>{contact.name}</span>
+                                                    {contact.designation && (
+                                                        <span className="badge badge-neutral" style={{ fontSize: 11 }}>{contact.designation}</span>
+                                                    )}
+                                                </div>
+                                                <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                                                    <div><strong>Email:</strong> {contact.email || '—'}</div>
+                                                    <div><strong>Phone:</strong> {contact.phone ? formatUSAPhone(contact.phone) : '—'}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            <div className="form-actions" style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--color-border-light)' }}>
+                                <button className="btn btn-secondary btn-lg" onClick={() => setViewingClient(null)}>Close</button>
+                                <button
+                                    className="btn btn-primary btn-lg"
+                                    onClick={() => {
+                                        const c = viewingClient;
+                                        setViewingClient(null);
+                                        handleOpenModal(c);
+                                    }}
+                                >
+                                    <IconEdit /> Edit Client
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             )}
 

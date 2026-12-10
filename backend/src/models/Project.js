@@ -268,7 +268,8 @@ const projectSchema = new mongoose.Schema(
                 status: { type: String, enum: ['Completed', 'Not Completed'], default: 'Not Completed' },
                 deadline: { type: Date },
                 approvalDate: { type: Date, default: null },
-                fabricationDate: { type: Date, default: null }
+                fabricationDate: { type: Date, default: null },
+                bfaDate: { type: Date, default: null }
             }],
             default: []
         },
@@ -283,6 +284,7 @@ const projectSchema = new mongoose.Schema(
                 status: { type: String, default: 'Yet to Start' },
                 approvalDate: { type: Date, default: null },
                 fabricationDate: { type: Date, default: null },
+                bfaDate: { type: Date, default: null },
                 deadline: { type: Date, default: null },
                 sequences: {
                     type: [{
@@ -290,7 +292,8 @@ const projectSchema = new mongoose.Schema(
                         status: { type: String, enum: ['Completed', 'Not Completed'], default: 'Not Completed' },
                         deadline: { type: Date },
                         approvalDate: { type: Date, default: null },
-                        fabricationDate: { type: Date, default: null }
+                        fabricationDate: { type: Date, default: null },
+                        bfaDate: { type: Date, default: null }
                     }],
                     default: []
                 }
@@ -308,6 +311,7 @@ const projectSchema = new mongoose.Schema(
                 status: { type: String, default: 'Yet to Start' },
                 approvalDate: { type: Date, default: null },
                 fabricationDate: { type: Date, default: null },
+                bfaDate: { type: Date, default: null },
                 deadline: { type: Date, default: null },
                 sequences: {
                     type: [{
@@ -315,7 +319,8 @@ const projectSchema = new mongoose.Schema(
                         status: { type: String, enum: ['Completed', 'Not Completed'], default: 'Not Completed' },
                         deadline: { type: Date },
                         approvalDate: { type: Date, default: null },
-                        fabricationDate: { type: Date, default: null }
+                        fabricationDate: { type: Date, default: null },
+                        bfaDate: { type: Date, default: null }
                     }],
                     default: []
                 }
