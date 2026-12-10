@@ -143,4 +143,72 @@ function calculateSowProgress(scopeOfWork) {
     };
 }
 
-module.exports = { calculateSowProgress, rebalanceSowPercentages };
+/**
+ * Derives the effective list of sequences from scopeOfWork, additionalScopeOfWork,
+ * and project.sequences so dashboard stats and project.sequences stay in sync.
+ */
+function extractEffectiveSequences(project) {
+    if (!project) return [];
+    const defaultAppDate = project.creationDate || project.createdAt || new Date();
+    const allSows = [
+        ...(Array.isArray(project.scopeOfWork) ? project.scopeOfWork : []),
+        ...(Array.isArray(project.additionalScopeOfWork) ? project.additionalScopeOfWork : [])
+    ].filter(Boolean);
+
+    const sowSubSeqs = [];
+    allSows.forEach((sow) => {
+        const sowName = String(sow.name || '').trim();
+        const isSowHold = ['hold', 'on hold', 'on_hold'].includes(String(sow.status || '').toLowerCase().trim());
+        if (Array.isArray(sow.sequences) && sow.sequences.length > 0) {
+            sow.sequences.forEach((seq, seqIdx) => {
+                const seqName = String(seq?.name || `SEQ ${String(seqIdx + 1).padStart(2, '0')}`).trim();
+                sowSubSeqs.push({
+                    name: sowName ? `${seqName} (${sowName})` : seqName,
+                    status: seq?.status === 'Completed' ? 'Completed' : 'Not Completed',
+                    parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
+                    deadline: seq?.deadline || null,
+                    approvalDate: seq?.approvalDate || sow.approvalDate || defaultAppDate,
+                    fabricationDate: seq?.fabricationDate || null
+                });
+            });
+        }
+    });
+
+    if (sowSubSeqs.length > 0) {
+        allSows.forEach((sow) => {
+            const sowName = String(sow.name || '').trim();
+            const isSowHold = ['hold', 'on hold', 'on_hold'].includes(String(sow.status || '').toLowerCase().trim());
+            if ((!Array.isArray(sow.sequences) || sow.sequences.length === 0) && sowName) {
+                sowSubSeqs.push({
+                    name: sowName,
+                    status: sow.status === 'Completed' ? 'Completed' : 'Not Completed',
+                    parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
+                    deadline: sow.deadline || null,
+                    approvalDate: sow.approvalDate || defaultAppDate,
+                    fabricationDate: sow.fabricationDate || null
+                });
+            }
+        });
+        return sowSubSeqs;
+    }
+
+    if (Array.isArray(project.sequences) && project.sequences.length > 0) {
+        return project.sequences;
+    }
+
+    return allSows
+        .filter(sow => String(sow.name || '').trim())
+        .map(sow => {
+            const isSowHold = ['hold', 'on hold', 'on_hold'].includes(String(sow.status || '').toLowerCase().trim());
+            return {
+                name: String(sow.name || '').trim(),
+                status: sow.status === 'Completed' ? 'Completed' : 'Not Completed',
+                parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
+                deadline: sow.deadline || null,
+                approvalDate: sow.approvalDate || defaultAppDate,
+                fabricationDate: sow.fabricationDate || null
+            };
+        });
+}
+
+module.exports = { calculateSowProgress, rebalanceSowPercentages, extractEffectiveSequences };

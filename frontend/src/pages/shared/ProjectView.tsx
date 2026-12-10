@@ -104,6 +104,7 @@ export default function ProjectView() {
     const [selectedSequences, setSelectedSequences] = useState<string[]>([]);
     const [uploadPurpose, setUploadPurpose] = useState<'Fabrication' | 'Approval'>('Fabrication');
     const [isSowDataVisible, setIsSowDataVisible] = useState<boolean>(true);
+    const [savingProjectStatus, setSavingProjectStatus] = useState<boolean>(false);
 
     // Allocations state
     const [allUsers, setAllUsers] = useState<User[]>([]);
@@ -1926,6 +1927,40 @@ export default function ProjectView() {
                                             </div>
                                         );
                                     })}
+                                </div>
+                            )}
+
+                            {(isAdmin || project.myPermission === 'editor' || project.myPermission === 'admin') && (
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--color-border-light)' }}>
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary"
+                                        disabled={savingProjectStatus}
+                                        onClick={async () => {
+                                            if (!id || !project) return;
+                                            setSavingProjectStatus(true);
+                                            try {
+                                                if (Array.isArray(project.scopeOfWork) && project.scopeOfWork.length > 0) {
+                                                    await updateProjectScopeOfWork(id, rebalanceSowPercentages(project.scopeOfWork));
+                                                }
+                                                if (Array.isArray(project.additionalScopeOfWork) && project.additionalScopeOfWork.length > 0) {
+                                                    await updateProjectAdditionalScopeOfWork(id, project.additionalScopeOfWork);
+                                                }
+                                                if ((!project.scopeOfWork || project.scopeOfWork.length === 0) && Array.isArray(project.sequences) && project.sequences.length > 0) {
+                                                    await updateProjectSequences(id, project.sequences);
+                                                }
+                                                await fetchData(true);
+                                                showMessage('Updated', 'Project status and sequences saved and synced with Dashboard.', 'success');
+                                            } catch (err: any) {
+                                                showMessage('Error', `Failed to save project status: ${err.message}`, 'error');
+                                            } finally {
+                                                setSavingProjectStatus(false);
+                                            }
+                                        }}
+                                        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, padding: '8px 20px' }}
+                                    >
+                                        {savingProjectStatus ? 'Updating...' : 'Update / Save'}
+                                    </button>
                                 </div>
                             )}
                         </div>

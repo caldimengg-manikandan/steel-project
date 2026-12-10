@@ -986,7 +986,7 @@ export default function AdminProjects() {
                                 <th>Created</th>
                                 <th>Approval %</th>
                                 <th>Fabrication %</th>
-                                <th>Sequence</th>
+                                <th>SOW / SEQ</th>
                                 <th>Status</th>
                                 <th>Actions</th>
                             </tr>
@@ -1034,33 +1034,40 @@ export default function AdminProjects() {
                                             </div>
                                         </td>
                                         <td>
-                                            <div
-                                                onClick={() => {
-                                                    setEditTarget({ ...p });
-                                                    setEditMode('full');
-                                                    setSeqInput((p.sequences?.length || 0).toString());
-                                                    setEditSowInput((p.additionalScopeOfWork?.length || 0).toString());
-                                                }}
-                                                title="View / Edit Sequences"
-                                                style={{
-                                                    cursor: 'pointer',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: 6,
-                                                    background: '#f8fafc',
-                                                    padding: '4px 12px',
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #e2e8f0',
-                                                    width: 'fit-content'
-                                                }}
-                                            >
-                                                <span style={{ fontSize: 13, fontWeight: 800, color: '#1e293b' }}>
-                                                    {p.sequences?.length || (p.scopeOfWork?.length || 0)}
-                                                </span>
-                                                <span style={{ fontSize: 10, fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                                                    SEQ
-                                                </span>
-                                            </div>
+                                            {(() => {
+                                                const hasSow = Array.isArray(p.scopeOfWork) && p.scopeOfWork.length > 0 && p.trackingMode !== 'seq';
+                                                const displayCount = hasSow ? (p.scopeOfWork?.length || 0) : (p.sequences?.length || 0);
+                                                const displayLabel = hasSow ? 'SOW' : 'SEQ';
+                                                return (
+                                                    <div
+                                                        onClick={() => {
+                                                            setEditTarget({ ...p });
+                                                            setEditMode('full');
+                                                            setSeqInput((p.sequences?.length || 0).toString());
+                                                            setEditSowInput((p.additionalScopeOfWork?.length || 0).toString());
+                                                        }}
+                                                        title={hasSow ? 'View / Edit Scope of Work' : 'View / Edit Sequences'}
+                                                        style={{
+                                                            cursor: 'pointer',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            gap: 6,
+                                                            background: '#f8fafc',
+                                                            padding: '4px 12px',
+                                                            borderRadius: '8px',
+                                                            border: '1px solid #e2e8f0',
+                                                            width: 'fit-content'
+                                                        }}
+                                                    >
+                                                        <span style={{ fontSize: 13, fontWeight: 800, color: '#1e293b' }}>
+                                                            {displayCount}
+                                                        </span>
+                                                        <span style={{ fontSize: 10, fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                                                            {displayLabel}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })()}
                                         </td>
                                         <td>
                                             <span className={`badge ${getBadgeClass(p.rawStatus || STATUS_LABEL[p.status as ProjectStatus] || p.status)}`}>

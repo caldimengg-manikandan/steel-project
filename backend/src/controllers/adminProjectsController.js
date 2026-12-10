@@ -560,6 +560,19 @@ async function updateProject(req, res) {
             })) : []
         }));
     }
+    if ((scopeOfWork !== undefined || req.body.additionalScopeOfWork !== undefined) && sequences === undefined) {
+        const { extractEffectiveSequences } = require('../utils/sowCalculator');
+        const syncedSeqs = extractEffectiveSequences(project);
+        if (syncedSeqs.length > 0) {
+            project.sequences = syncedSeqs.map(s => ({
+                name: s.name,
+                status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
+                deadline: s.deadline || null,
+                approvalDate: s.approvalDate ? new Date(s.approvalDate) : today,
+                fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null
+            }));
+        }
+    }
     if (connectionDesignVendor !== undefined) project.connectionDesignVendor = connectionDesignVendor;
     if (connectionDesignContact !== undefined) project.connectionDesignContact = connectionDesignContact;
     if (connectionDesignEmail !== undefined) project.connectionDesignEmail = connectionDesignEmail;

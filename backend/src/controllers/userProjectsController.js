@@ -156,6 +156,19 @@ async function updateProjectSequences(req, res) {
             })) : []
         }));
         project.scopeOfWork = rebalanceSowPercentages(mappedSow);
+        if (!sequences) {
+            const { extractEffectiveSequences } = require('../utils/sowCalculator');
+            const syncedSeqs = extractEffectiveSequences(project);
+            if (syncedSeqs.length > 0) {
+                project.sequences = syncedSeqs.map(s => ({
+                    name: s.name,
+                    status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
+                    deadline: s.deadline || null,
+                    approvalDate: s.approvalDate ? new Date(s.approvalDate) : null,
+                    fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null
+                }));
+            }
+        }
     }
     await project.save();
 

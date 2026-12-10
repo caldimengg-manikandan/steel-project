@@ -4,7 +4,7 @@ const DrawingExtraction = require('../models/DrawingExtraction');
 const RfiExtraction = require('../models/RfiExtraction');
 const ChangeOrder = require('../models/ChangeOrder');
 const { getExternalProjects } = require('./externalProjectService');
-const { calculateSowProgress, rebalanceSowPercentages } = require('../utils/sowCalculator');
+const { calculateSowProgress, rebalanceSowPercentages, extractEffectiveSequences } = require('../utils/sowCalculator');
 
 /**
  * Calculates aggregated statistics for a list of projects.
@@ -345,7 +345,7 @@ async function attachProjectStats(projects) {
             trackingMode: pObj.trackingMode || 'sow',
             scopeOfWork: allSows,
             additionalScopeOfWork: pObj.additionalScopeOfWork || [],
-            sequences: pObj.sequences || [],
+            sequences: extractEffectiveSequences({ ...pObj, scopeOfWork: allSows }),
             clientContactPersons: Array.isArray(pObj.clientContactPersons) && pObj.clientContactPersons.length > 0 ? pObj.clientContactPersons : (pObj.contactPerson ? [pObj.contactPerson] : []),
             caldimTeamLead: pObj.caldimTeamLead || null,
             caldimTeamLeadName: pObj.caldimTeamLeadName || '',

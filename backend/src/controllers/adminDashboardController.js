@@ -71,7 +71,8 @@ async function getAdminStats(req, res) {
         if (p.sequences && Array.isArray(p.sequences)) {
             p.sequences.forEach(s => {
                 const targetDate = s.approvalDate || s.deadline;
-                if (s.status !== 'Completed' && targetDate && new Date(targetDate) < new Date()) {
+                const isHold = s.status === 'Hold' || s.status === 'On Hold' || s.parentStatus === 'Hold' || s.parentStatus === 'On Hold';
+                if (s.status !== 'Completed' && !isHold && targetDate && new Date(targetDate) < new Date()) {
                     delayedTasks.push({
                         projId: (p._id || p.id).toString(),
                         projName: p.name,

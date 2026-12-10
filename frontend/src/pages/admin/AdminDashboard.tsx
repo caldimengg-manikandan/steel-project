@@ -262,7 +262,8 @@ export default function AdminDashboard() {
                                             .map((p: any) => {
                                                 const hasDelayed = (p.sequences || []).some((s: any) => {
                                                     const targetDate = s.approvalDate || s.deadline;
-                                                    return s.status !== 'Completed' && targetDate && targetDate < today;
+                                                    const isHold = s.status === 'Hold' || s.status === 'On Hold' || s.parentStatus === 'Hold' || s.parentStatus === 'On Hold';
+                                                    return s.status !== 'Completed' && !isHold && targetDate && targetDate < today;
                                                 });
                                                 return (
                                                     <tr key={p._id || p.id}>
