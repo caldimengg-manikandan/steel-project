@@ -141,17 +141,21 @@ async function validateRoot() {
     return { ok: true, storageRoot: STORAGE_DIR, readOnly: false };
 }
 
-async function listDirectory(relativePath = '') {
-    if (isRemoteAgent()) {
-        const response = await agentFetch(`/browse?path=${encodeURIComponent(relativePath)}`);
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-            throw new Error(err.error || `Failed to browse: HTTP ${response.status}`);
-        }
-        const data = await response.json();
-        return data.entries || [];
-    }
+function isAgentUnavailableError(err, status) {
+    if (typeof status === 'number' && status >= 500) return true;
+    const msg = (err && err.message) ? err.message.toLowerCase() : '';
+    return (
+        msg.includes('fetch failed') ||
+        msg.includes('timeout') ||
+        msg.includes('aborted') ||
+        msg.includes('econnrefused') ||
+        msg.includes('enotfound') ||
+        msg.includes('cannot reach storage agent') ||
+        /http 5\d\d/.test(msg)
+    );
+}
 
+async function listLocalDirectory(relativePath = '') {
     const dirPath = getLocalPath(relativePath);
     try {
         const dirents = await fsPromises.readdir(dirPath, { withFileTypes: true });
@@ -177,13 +181,53 @@ async function listDirectory(relativePath = '') {
     }
 }
 
+async function listDirectory(relativePath = '') {
+    if (isRemoteAgent()) {
+        try {
+            const response = await agentFetch(`/browse?path=${encodeURIComponent(relativePath)}`);
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+                const error = new Error(err.error || `Failed to browse: HTTP ${response.status}`);
+                if (isAgentUnavailableError(error, response.status)) {
+                    console.warn(`[StorageGateway] Remote browse unavailable (${error.message}), falling back to local disk for "${relativePath}"`);
+                    return listLocalDirectory(relativePath);
+                }
+                throw error;
+            }
+            const data = await response.json();
+            const remoteEntries = data.entries || [];
+            const localEntries = await listLocalDirectory(relativePath);
+            if (localEntries.length === 0) return remoteEntries;
+
+            const merged = new Map();
+            for (const entry of remoteEntries) {
+                merged.set(entry.name, entry);
+            }
+            for (const entry of localEntries) {
+                if (!merged.has(entry.name)) {
+                    merged.set(entry.name, entry);
+                }
+            }
+            return Array.from(merged.values());
+        } catch (err) {
+            if (isAgentUnavailableError(err)) {
+                console.warn(`[StorageGateway] Remote browse error (${err.message}), falling back to local disk for "${relativePath}"`);
+                return listLocalDirectory(relativePath);
+            }
+            throw err;
+        }
+    }
+
+    return listLocalDirectory(relativePath);
+}
+
 async function fileExists(relativePath) {
     if (isRemoteAgent()) {
         try {
             const response = await agentFetch(`/info?path=${encodeURIComponent(relativePath)}`);
-            return response.ok;
+            if (response.ok) return true;
         } catch {
-            return false;
+            // Fall through to local disk check
         }
     }
     try {
@@ -194,16 +238,7 @@ async function fileExists(relativePath) {
     }
 }
 
-async function getFileInfo(relativePath) {
-    if (isRemoteAgent()) {
-        const response = await agentFetch(`/info?path=${encodeURIComponent(relativePath)}`);
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-            throw new Error(err.error || `Failed to get info: HTTP ${response.status}`);
-        }
-        return response.json();
-    }
-
+async function getLocalFileInfo(relativePath) {
     const filePath = getLocalPath(relativePath);
     try {
         const stat = await fsPromises.stat(filePath);
@@ -219,29 +254,33 @@ async function getFileInfo(relativePath) {
     }
 }
 
-async function getFileStream(relativePath) {
+async function getFileInfo(relativePath) {
     if (isRemoteAgent()) {
-        const response = await agentFetch(
-            `/download?path=${encodeURIComponent(relativePath)}&disposition=inline`,
-            { timeoutMs: 15000 }
-        );
-
-        if (!response.ok) {
+        try {
+            const response = await agentFetch(`/info?path=${encodeURIComponent(relativePath)}`);
+            if (response.ok) {
+                return response.json();
+            }
             const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-            throw new Error(err.error || `Failed to download: HTTP ${response.status}`);
+            const error = new Error(err.error || `Failed to get info: HTTP ${response.status}`);
+            try {
+                return await getLocalFileInfo(relativePath);
+            } catch {
+                throw error;
+            }
+        } catch (err) {
+            try {
+                return await getLocalFileInfo(relativePath);
+            } catch {
+                throw err;
+            }
         }
-
-        const fileName = path.basename(relativePath);
-        const resolvedType = response.headers.get('content-type') || getMimeType(relativePath);
-
-        return {
-            stream: Readable.fromWeb(response.body),
-            contentType: resolvedType,
-            contentLength: response.headers.get('content-length'),
-            contentDisposition: response.headers.get('content-disposition') || `inline; filename="${fileName}"`,
-        };
     }
 
+    return getLocalFileInfo(relativePath);
+}
+
+async function getLocalFileStream(relativePath) {
     const filePath = getLocalPath(relativePath);
     try {
         const stat = await fsPromises.stat(filePath);
@@ -256,6 +295,45 @@ async function getFileStream(relativePath) {
     } catch (err) {
         throw new Error(`Failed to download: ${err.message}`);
     }
+}
+
+async function getFileStream(relativePath) {
+    if (isRemoteAgent()) {
+        try {
+            const response = await agentFetch(
+                `/download?path=${encodeURIComponent(relativePath)}&disposition=inline`,
+                { timeoutMs: 15000 }
+            );
+
+            if (response.ok) {
+                const fileName = path.basename(relativePath);
+                const resolvedType = response.headers.get('content-type') || getMimeType(relativePath);
+
+                return {
+                    stream: Readable.fromWeb(response.body),
+                    contentType: resolvedType,
+                    contentLength: response.headers.get('content-length'),
+                    contentDisposition: response.headers.get('content-disposition') || `inline; filename="${fileName}"`,
+                };
+            }
+
+            const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+            const error = new Error(err.error || `Failed to download: HTTP ${response.status}`);
+            try {
+                return await getLocalFileStream(relativePath);
+            } catch {
+                throw error;
+            }
+        } catch (err) {
+            try {
+                return await getLocalFileStream(relativePath);
+            } catch {
+                throw err;
+            }
+        }
+    }
+
+    return getLocalFileStream(relativePath);
 }
 
 async function _searchRecursive(dir, queryLower, results) {
@@ -279,25 +357,42 @@ async function _searchRecursive(dir, queryLower, results) {
     }
 }
 
-async function searchFiles(query, searchRoot = '') {
-    if (isRemoteAgent()) {
-        const params = new URLSearchParams({ q: query });
-        if (searchRoot) params.set('path', searchRoot);
-
-        const response = await agentFetch(`/search?${params.toString()}`);
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-            throw new Error(err.error || `Search failed: HTTP ${response.status}`);
-        }
-        return response.json();
-    }
-
+async function searchLocalFiles(query, searchRoot = '') {
     const results = [];
     const rootPath = getLocalPath(searchRoot);
     if (!fs.existsSync(rootPath)) return { results, count: 0 };
 
     await _searchRecursive(rootPath, query.toLowerCase(), results);
     return { results, count: results.length };
+}
+
+async function searchFiles(query, searchRoot = '') {
+    if (isRemoteAgent()) {
+        try {
+            const params = new URLSearchParams({ q: query });
+            if (searchRoot) params.set('path', searchRoot);
+
+            const response = await agentFetch(`/search?${params.toString()}`);
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+                const error = new Error(err.error || `Search failed: HTTP ${response.status}`);
+                if (isAgentUnavailableError(error, response.status)) {
+                    console.warn(`[StorageGateway] Remote search unavailable (${error.message}), falling back to local disk`);
+                    return searchLocalFiles(query, searchRoot);
+                }
+                throw error;
+            }
+            return response.json();
+        } catch (err) {
+            if (isAgentUnavailableError(err)) {
+                console.warn(`[StorageGateway] Remote search error (${err.message}), falling back to local disk`);
+                return searchLocalFiles(query, searchRoot);
+            }
+            throw err;
+        }
+    }
+
+    return searchLocalFiles(query, searchRoot);
 }
 
 function isLogFile(filename) {
@@ -326,11 +421,13 @@ async function uploadFile(targetDir, filename, buffer) {
     const finalTargetDir = sanitizeUploadTargetDir(targetDir, filename);
 
     // 1. ALWAYS save a copy to Local Disk (VPS) so files are NEVER wiped out
+    let localSaved = false;
     try {
         const dirPath = getLocalPath(finalTargetDir);
         await fsPromises.mkdir(dirPath, { recursive: true });
         const filePath = path.join(dirPath, filename);
         await fsPromises.writeFile(filePath, buffer);
+        localSaved = true;
         console.log(`[StorageGateway] Saved "${filename}" to local server disk at "${filePath}"`);
     } catch (localErr) {
         console.warn(`[StorageGateway] Local write warning: ${localErr.message}`);
@@ -338,24 +435,37 @@ async function uploadFile(targetDir, filename, buffer) {
 
     // 2. ALSO save to Remote Windows Storage Agent (I:\storage\projects)
     if (isRemoteAgent()) {
-        const formData = new FormData();
-        formData.append('targetPath', finalTargetDir);
-        formData.append('files', new Blob([buffer]), filename);
+        try {
+            const formData = new FormData();
+            formData.append('targetPath', finalTargetDir);
+            formData.append('files', new Blob([buffer]), filename);
 
-        const response = await agentFetch('/upload', {
-            method: 'POST',
-            body: formData,
-            timeoutMs: 60000,
-            signal: getTimeoutSignal(60000), // 60s timeout for large uploads
-        });
+            const response = await agentFetch('/upload', {
+                method: 'POST',
+                body: formData,
+                timeoutMs: 60000,
+                signal: getTimeoutSignal(60000), // 60s timeout for large uploads
+            });
 
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-            throw new Error(err.error || `Upload to Storage Agent failed: HTTP ${response.status}`);
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+                const error = new Error(err.error || `Upload to Storage Agent failed: HTTP ${response.status}`);
+                if (localSaved && isAgentUnavailableError(error, response.status)) {
+                    console.warn(`[StorageGateway] Remote upload unavailable (${error.message}), preserved "${filename}" on local server disk`);
+                    return { message: 'File saved to local server disk (remote agent unavailable).', localFallback: true };
+                }
+                throw error;
+            }
+
+            console.log(`[StorageGateway] Successfully synced "${filename}" to Windows Storage Agent at "${finalTargetDir}"`);
+            return response.json();
+        } catch (err) {
+            if (localSaved && isAgentUnavailableError(err)) {
+                console.warn(`[StorageGateway] Remote upload error (${err.message}), preserved "${filename}" on local server disk`);
+                return { message: 'File saved to local server disk (remote agent unavailable).', localFallback: true };
+            }
+            throw err;
         }
-
-        console.log(`[StorageGateway] Successfully synced "${filename}" to Windows Storage Agent at "${finalTargetDir}"`);
-        return response.json();
     }
 
     return { message: 'File saved successfully to local server disk.' };
@@ -503,10 +613,14 @@ async function deleteFile(relativePath) {
         }
     }
 
-    // If remote storage is active and remote delete failed (and not an older agent directory warning), throw error
+    // If remote storage is active and remote delete failed (and not an older agent directory warning or offline fallback), throw error
     if (isRemoteAgent() && !remoteSuccess && lastError) {
         const msg = lastError.message || '';
-        if (!msg.includes('Directory deletion is not allowed') && !msg.includes('not a file')) {
+        if (
+            !msg.includes('Directory deletion is not allowed') &&
+            !msg.includes('not a file') &&
+            !(localSuccess && isAgentUnavailableError(lastError))
+        ) {
             throw lastError;
         }
     }

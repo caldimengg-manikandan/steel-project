@@ -110,7 +110,7 @@ export default function UserRfi() {
                 const data = await userListProjects();
                 const fetchedProjects = data.projects || [];
                 setProjects(fetchedProjects);
-                
+
                 if (fetchedProjects.length > 0) {
                     const stateProjectId = location.state?.projectId;
                     if (stateProjectId) {
@@ -140,7 +140,7 @@ export default function UserRfi() {
         if (!isBg) setLoadingExtractions(true);
         try {
             const data = await listRfiExtractions(selectedProject._id || selectedProject.id);
-            
+
             setExtractions((prev) => {
                 const pendingOptimistic = prev.filter(e => {
                     if (!e._id || !String(e._id).startsWith('opt_')) return false;
@@ -188,9 +188,9 @@ export default function UserRfi() {
         });
 
         if (invalidFiles.length > 0) {
-            showMessage('Naming Validation Error', `The following files do not match any word from the project name "${projectName}":\n\n` + 
-                        invalidFiles.map(f => `• ${f.name}`).join(', ') + 
-                        `\n\nPlease ensure your drawing filenames include at least one word from the project name.`, 'error');
+            showMessage('Naming Validation Error', `The following files do not match any word from the project name "${projectName}":\n\n` +
+                invalidFiles.map(f => `• ${f.name}`).join(', ') +
+                `\n\nPlease ensure your drawing filenames include at least one word from the project name.`, 'error');
             setUploadError(`Drawing filenames must include at least one word from the project name "${projectName}".`);
             return;
         }
@@ -203,15 +203,15 @@ export default function UserRfi() {
             return;
         }
 
-        const duplicates = extractions.filter(ext => 
+        const duplicates = extractions.filter(ext =>
             files.some(f => f.name === ext.originalFileName)
         );
 
         if (duplicates.length > 0) {
-            const msg = duplicates.length === 1 
+            const msg = duplicates.length === 1
                 ? `File "${duplicates[0].originalFileName}" already exists in RFI. Should I replace the image?`
                 : `${duplicates.length} files already exist in RFI. Should I replace the images?`;
-            
+
             showConfirm('Duplicate Files Found', msg, async () => {
                 setUploading(true);
                 try {
@@ -234,7 +234,7 @@ export default function UserRfi() {
 
     const processActualUpload = async (files: File[], projectId: string) => {
         setUploadError(''); setUploadSuccess('');
-        
+
         const optimisticEntries = files.map(file => ({
             _id: `opt_${Math.random().toString(36).substr(2, 9)}_${Date.now()}`,
             projectId,
@@ -276,8 +276,8 @@ export default function UserRfi() {
             loadExtractions(true);
         } catch (err: any) {
             setUploadError(err.message || 'Upload failed');
-        } finally { 
-            setUploading(false); 
+        } finally {
+            setUploading(false);
             loadExtractions(true);
         }
     };
@@ -531,18 +531,18 @@ export default function UserRfi() {
                     ) : projects.length === 0 ? (
                         <div style={{ padding: 20, fontSize: 13, color: 'var(--color-text-muted)', textAlign: 'center' }}>No assigned projects</div>
                     ) : (
-                        <div style={{ maxHeight: 460, overflowY: 'auto' }}>
+                        <div>
                             {projects.map((p: any) => {
                                 const pid = p._id || p.id;
                                 const active = selectedProject && String(pid) === String(selectedProject._id || selectedProject.id);
                                 return (
                                     <button
                                         key={pid}
-                                        onClick={() => { 
-                                            setSelectedProject(p); 
-                                            setExpanded(null); 
-                                            setUploadError(''); 
-                                            setUploadSuccess(''); 
+                                        onClick={() => {
+                                            setSelectedProject(p);
+                                            setExpanded(null);
+                                            setUploadError('');
+                                            setUploadSuccess('');
                                             setSelectedSequences([]); // Reset selection
                                             setSelectedCategories([]);
                                         }}
@@ -811,11 +811,11 @@ export default function UserRfi() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border-light)', borderRadius: 12, padding: '10px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--color-text-muted)' }}>
-                                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                                     </svg>
-                                    <input 
-                                        type="text" 
-                                        placeholder="Search drawings or RFI descriptions..." 
+                                    <input
+                                        type="text"
+                                        placeholder="Search drawings or RFI descriptions..."
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                         style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: 13, width: '100%', color: 'var(--color-text-primary)' }}
@@ -860,14 +860,14 @@ export default function UserRfi() {
                                         (() => {
                                             const allFiltered: any[] = [];
                                             extractions.filter((ext: any) => ext.sequences && ext.sequences.includes(sequenceFilter))
-                                            .forEach((ext: any) => {
-                                                const matches = (ext.rfis || []).filter((rfi: any) => {
-                                                    if (!searchTerm) return true;
-                                                    const s = searchTerm.toLowerCase();
-                                                    return (rfi.description || '').toLowerCase().includes(s) || (rfi.rfiNumber || '').toLowerCase().includes(s);
+                                                .forEach((ext: any) => {
+                                                    const matches = (ext.rfis || []).filter((rfi: any) => {
+                                                        if (!searchTerm) return true;
+                                                        const s = searchTerm.toLowerCase();
+                                                        return (rfi.description || '').toLowerCase().includes(s) || (rfi.rfiNumber || '').toLowerCase().includes(s);
+                                                    });
+                                                    matches.forEach((rfi: any) => allFiltered.push({ rfi, parent: ext }));
                                                 });
-                                                matches.forEach((rfi: any) => allFiltered.push({ rfi, parent: ext }));
-                                            });
 
                                             if (allFiltered.length === 0) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)' }}>No RFIs found for sequence "{sequenceFilter}"</div>;
 
@@ -972,11 +972,11 @@ export default function UserRfi() {
                                                                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
                                                                                     <div>
                                                                                         <label style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Client RFI #</label>
-                                                                                        <input type="text" value={dClient} onChange={e => setClientRfiEdits(p => ({...p, [key]: e.target.value}))} style={{ width: '100%', fontSize: 12, padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                                        <input type="text" value={dClient} onChange={e => setClientRfiEdits(p => ({ ...p, [key]: e.target.value }))} style={{ width: '100%', fontSize: 12, padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                                     </div>
                                                                                     <div>
                                                                                         <label style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Response</label>
-                                                                                        <textarea value={dResp} onChange={e => setResponseEdits(p => ({...p, [key]: e.target.value}))} rows={3} style={{ width: '100%', fontSize: 12, padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                                        <textarea value={dResp} onChange={e => setResponseEdits(p => ({ ...p, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                                         {rfi.responseAttachmentUrl && (
                                                                                             <div style={{ marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 6, background: '#eff6ff', padding: '4px 10px', borderRadius: 6, border: '1px solid #bfdbfe', maxWidth: '100%' }}>
                                                                                                 <a href={getRfiAttachmentUrl(projectId, parent._id, idxInOrig, rfi.responseAttachmentUrl)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: '#1d4ed8', fontWeight: 600, textDecoration: 'underline', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={rfi.responseAttachmentName || 'View Attachment'}>
@@ -990,7 +990,7 @@ export default function UserRfi() {
                                                                                     </div>
                                                                                     <div>
                                                                                         <label style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Remarks</label>
-                                                                                        <textarea value={dRem} onChange={e => setRemarksEdits(p => ({...p, [key]: e.target.value}))} rows={3} style={{ width: '100%', fontSize: 12, padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                                        <textarea value={dRem} onChange={e => setRemarksEdits(p => ({ ...p, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                                     </div>
                                                                                     <div style={{ gridColumn: 'span 3', display: 'flex', gap: 12 }}>
                                                                                         <button onClick={() => handleSaveResponse(parent._id, idxInOrig, dResp, dRem, dClient)} className="btn btn-primary btn-sm">{isSaving ? 'Saving...' : justSaved ? '✓ Saved' : 'Save Changes'}</button>
@@ -1114,11 +1114,11 @@ export default function UserRfi() {
                                                                     </div>
                                                                     <div>
                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Client RFI #</div>
-                                                                        <input type="text" value={dClient} onChange={e => setClientRfiEdits(p => ({...p, [key]: e.target.value}))} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                        <input type="text" value={dClient} onChange={e => setClientRfiEdits(p => ({ ...p, [key]: e.target.value }))} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                     </div>
                                                                     <div>
                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Response</div>
-                                                                        <textarea value={dResp} onChange={e => setResponseEdits(p => ({...p, [key]: e.target.value}))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                        <textarea value={dResp} onChange={e => setResponseEdits(p => ({ ...p, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                         {rfi.responseAttachmentUrl && (
                                                                             <div style={{ marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 6, background: '#eff6ff', padding: '3px 8px', borderRadius: 6, border: '1px solid #bfdbfe', maxWidth: '100%' }}>
                                                                                 <a href={getRfiAttachmentUrl(projectId, ext._id, i, rfi.responseAttachmentUrl)} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: '#1d4ed8', fontWeight: 600, textDecoration: 'underline', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={rfi.responseAttachmentName || 'View Attachment'}>
@@ -1137,7 +1137,7 @@ export default function UserRfi() {
                                                                     </div>
                                                                     <div>
                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Remarks</div>
-                                                                        <textarea value={dRem} onChange={e => setRemarksEdits(p => ({...p, [key]: e.target.value}))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                        <textarea value={dRem} onChange={e => setRemarksEdits(p => ({ ...p, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                     </div>
                                                                     <div>
                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Status</div>

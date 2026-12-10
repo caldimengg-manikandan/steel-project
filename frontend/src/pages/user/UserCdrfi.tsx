@@ -513,7 +513,7 @@ export default function UserCdrfi() {
                     ) : projects.length === 0 ? (
                         <div style={{ padding: 20, fontSize: 13, color: 'var(--color-text-muted)', textAlign: 'center' }}>No assigned projects</div>
                     ) : (
-                        <div style={{ maxHeight: 460, overflowY: 'auto' }}>
+                        <div>
                             {projects.map((p: any) => {
                                 const pid = p._id || p.id;
                                 const active = selectedProject && String(pid) === String(selectedProject._id || selectedProject.id);

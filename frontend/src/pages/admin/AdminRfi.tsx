@@ -113,7 +113,7 @@ export default function AdminRfi() {
                 const data = await adminListProjects();
                 const fetchedProjects = data.projects || [];
                 setProjects(fetchedProjects);
-                
+
                 if (fetchedProjects.length > 0) {
                     const stateProjectId = location.state?.projectId;
                     if (stateProjectId) {
@@ -143,7 +143,7 @@ export default function AdminRfi() {
         if (!isBg) setLoadingExtractions(true);
         try {
             const data = await listRfiExtractions(String(selectedProject._id || selectedProject.id));
-            
+
             setExtractions((prev) => {
                 // 1. Identify which optimistic entries are still truly unknown to the server
                 const pendingOptimistic = prev.filter(e => {
@@ -197,9 +197,9 @@ export default function AdminRfi() {
         });
 
         if (invalidFiles.length > 0) {
-            showMessage('Naming Validation Error', `The following files do not contain any word from the project name "${projectName}":\n\n` + 
-                        invalidFiles.map(f => `• ${f.name}`).join(', ') + 
-                        `\n\nPlease ensure your drawing filenames include at least one word from the project name.`, 'error');
+            showMessage('Naming Validation Error', `The following files do not contain any word from the project name "${projectName}":\n\n` +
+                invalidFiles.map(f => `• ${f.name}`).join(', ') +
+                `\n\nPlease ensure your drawing filenames include at least one word from the project name.`, 'error');
             setUploadError(`Drawing filenames must include at least one word from the project name "${projectName}".`);
             return;
         }
@@ -213,15 +213,15 @@ export default function AdminRfi() {
         }
 
         // Check for duplicate filenames
-        const duplicates = extractions.filter(ext => 
+        const duplicates = extractions.filter(ext =>
             files.some(f => f.name === ext.originalFileName)
         );
 
         if (duplicates.length > 0) {
-            const msg = duplicates.length === 1 
+            const msg = duplicates.length === 1
                 ? `File "${duplicates[0].originalFileName}" already exists in RFI. Should I replace the image?`
                 : `${duplicates.length} files already exist in RFI. Should I replace the images?`;
-            
+
             showConfirm('Duplicate Files Found', msg, async () => {
                 // User clicked "Confirm": Delete duplicates first
                 setUploading(true);
@@ -247,7 +247,7 @@ export default function AdminRfi() {
 
     const processActualUpload = async (files: File[], projectId: string) => {
         setUploadError(''); setUploadSuccess('');
-        
+
         // Optimistic UI — add entries immediately
         const optimisticEntries = files.map(file => ({
             _id: `opt_${Math.random().toString(36).substr(2, 9)}_${Date.now()}`,
@@ -292,7 +292,7 @@ export default function AdminRfi() {
             loadExtractions(true);
         } catch (err: any) {
             setUploadError(err.message || 'Upload failed');
-        } finally { 
+        } finally {
             setUploading(false);
             loadExtractions(true);
         }
@@ -550,18 +550,18 @@ export default function AdminRfi() {
                     ) : projects.length === 0 ? (
                         <div style={{ padding: 20, fontSize: 13, color: 'var(--color-text-muted)', textAlign: 'center' }}>No projects</div>
                     ) : (
-                        <div style={{ maxHeight: 460, overflowY: 'auto' }}>
+                        <div>
                             {projects.map((p: any) => {
                                 const pid = String(p._id || p.id);
                                 const active = selectedProject && pid === String(selectedProject._id || selectedProject.id);
                                 return (
                                     <button
                                         key={pid}
-                                        onClick={() => { 
-                                            setSelectedProject(p); 
-                                            setExpanded(null); 
-                                            setUploadError(''); 
-                                            setUploadSuccess(''); 
+                                        onClick={() => {
+                                            setSelectedProject(p);
+                                            setExpanded(null);
+                                            setUploadError('');
+                                            setUploadSuccess('');
                                             setSelectedSequences([]); // Reset selection
                                             setSelectedCategories([]);
                                         }}
@@ -834,17 +834,17 @@ export default function AdminRfi() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--color-surface)', border: '1px solid var(--color-border-light)', borderRadius: 12, padding: '10px 16px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--color-text-muted)' }}>
-                                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
                                     </svg>
-                                    <input 
-                                        type="text" 
-                                        placeholder="Search by description, RFI #, or file name..." 
+                                    <input
+                                        type="text"
+                                        placeholder="Search by description, RFI #, or file name..."
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                         style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: 13, width: '100%', color: 'var(--color-text-primary)', fontWeight: 500 }}
                                     />
                                 </div>
-                                
+
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderLeft: '1px solid var(--color-border-light)', paddingLeft: 12 }}>
                                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Filter:</span>
                                     <select
@@ -883,11 +883,11 @@ export default function AdminRfi() {
                                 </div>
 
                                 {searchTerm && (
-                                    <button 
+                                    <button
                                         onClick={() => setSearchTerm('')}
                                         style={{ border: 'none', background: 'none', padding: 0.5, cursor: 'pointer', color: 'var(--color-text-muted)' }}
                                     >
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                                     </button>
                                 )}
                             </div>
@@ -910,25 +910,25 @@ export default function AdminRfi() {
                                             (() => {
                                                 const allFiltered: any[] = [];
                                                 extractions.filter((ext: any) => ext.sequences && ext.sequences.includes(sequenceFilter))
-                                                .forEach((ext: any) => {
-                                                    const matches = (ext.rfis || []).filter((rfi: any) => {
-                                                        if (!searchTerm) return true;
-                                                        const s = searchTerm.toLowerCase();
-                                                        return (rfi.description || '').toLowerCase().includes(s) || 
-                                                               (rfi.rfiNumber || '').toLowerCase().includes(s) ||
-                                                               (rfi.response || '').toLowerCase().includes(s) ||
-                                                               (rfi.remarks || '').toLowerCase().includes(s);
+                                                    .forEach((ext: any) => {
+                                                        const matches = (ext.rfis || []).filter((rfi: any) => {
+                                                            if (!searchTerm) return true;
+                                                            const s = searchTerm.toLowerCase();
+                                                            return (rfi.description || '').toLowerCase().includes(s) ||
+                                                                (rfi.rfiNumber || '').toLowerCase().includes(s) ||
+                                                                (rfi.response || '').toLowerCase().includes(s) ||
+                                                                (rfi.remarks || '').toLowerCase().includes(s);
+                                                        });
+                                                        matches.forEach((rfi: any) => allFiltered.push({ rfi, parent: ext }));
                                                     });
-                                                    matches.forEach((rfi: any) => allFiltered.push({ rfi, parent: ext }));
-                                                });
 
                                                 if (allFiltered.length === 0) {
                                                     return <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--color-text-muted)' }}>No RFIs found in sequence "{sequenceFilter}"</div>;
                                                 }
 
                                                 const hasAnyClientRfi = allFiltered.some(item => item.rfi.clientRfiNumber && item.rfi.clientRfiNumber.trim() !== '');
-                                                const gridTemplate = hasAnyClientRfi 
-                                                    ? '85px 15px 1.2fr 110px 110px 140px 110px 105px 30px' 
+                                                const gridTemplate = hasAnyClientRfi
+                                                    ? '85px 15px 1.2fr 110px 110px 140px 110px 105px 30px'
                                                     : '85px 15px 1.2fr 110px 140px 110px 105px 30px';
 
                                                 return (
@@ -1110,8 +1110,8 @@ export default function AdminRfi() {
                                                     if (!searchTerm) return true;
                                                     const s = searchTerm.toLowerCase();
                                                     const fileMatch = (ext.originalFileName || '').toLowerCase().includes(s);
-                                                    const rfisMatch = (ext.rfis || []).some((r: any) => 
-                                                        (r.description || '').toLowerCase().includes(s) || 
+                                                    const rfisMatch = (ext.rfis || []).some((r: any) =>
+                                                        (r.description || '').toLowerCase().includes(s) ||
                                                         (r.rfiNumber || '').toLowerCase().includes(s)
                                                     );
                                                     return fileMatch || rfisMatch;
@@ -1194,8 +1194,8 @@ export default function AdminRfi() {
                                                                                         href={getRfiViewPdfUrl(String(selectedProject._id || selectedProject.id), ext._id)}
                                                                                         target="_blank"
                                                                                         rel="noopener noreferrer"
-                                                                                        style={{ 
-                                                                                            fontSize: 12, fontWeight: 800, background: '#2563eb', color: 'white', 
+                                                                                        style={{
+                                                                                            fontSize: 12, fontWeight: 800, background: '#2563eb', color: 'white',
                                                                                             borderRadius: 6, padding: '4px 8px', textAlign: 'center', display: 'block',
                                                                                             textDecoration: 'none'
                                                                                         }}
