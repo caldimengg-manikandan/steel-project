@@ -24,8 +24,8 @@ const DEFAULT_SCHEDULE: any[] = Array.from({ length: 10 }, (_, i) => ({
     bfaReceivedDate: '', plannedFabDate: '', actualFabDate: '', remarks: ''
 }));
 
-export default function WeeklyProgressPanel({ projectId, projectName, initialMode = 'view', onModeChange, onClose }: {
-    projectId: string, projectName?: string, initialMode?: 'view' | 'edit', onClose?: () => void, onModeChange?: (mode: 'view' | 'edit') => void
+export default function WeeklyProgressPanel({ projectId, projectName, initialMode = 'view', canEdit = true, onModeChange, onClose }: {
+    projectId: string, projectName?: string, initialMode?: 'view' | 'edit', canEdit?: boolean, onClose?: () => void, onModeChange?: (mode: 'view' | 'edit') => void
 }) {
     const { showMessage } = useMessage();
     const [loading, setLoading] = useState(false);
@@ -243,7 +243,7 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                             <DateInput value={weekStartDate} onChange={val => setWeekStartDate(val)} disabled={!editMode} className="form-control" style={{ width: 165 }} />
                         </div>
                         <div style={{ paddingTop: 20 }}>
-                            {!editMode && <button className="btn btn-secondary" onClick={() => { setEditMode(true); if (onModeChange) onModeChange('edit'); }}>Edit Draft</button>}
+                            {!editMode && canEdit && <button className="btn btn-secondary" onClick={() => { setEditMode(true); if (onModeChange) onModeChange('edit'); }}>Edit Draft</button>}
                         </div>
                     </div>
                     <div style={{ display: 'flex', gap: 12, paddingTop: 20 }}>

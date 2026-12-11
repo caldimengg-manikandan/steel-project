@@ -1,6 +1,6 @@
 import { getProjectTargetSequences } from '../../utils/sequenceUtils';
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { isFullAccessUser } from '../../types';
 import DrawingExtractionPanel from '../../components/DrawingExtractionPanel';
@@ -12,7 +12,7 @@ export default function AdminDrawingLog() {
     const navigate = useNavigate();
     const { user } = useAuth();
     const isFullAccess = isFullAccessUser(user?.role);
-    const basePath = window.location.pathname.startsWith('/dashboard') ? '/dashboard/drawing-log' : '/admin/drawing-log';
+    const basePath = useLocation().pathname.startsWith('/dashboard') ? '/dashboard/drawing-log' : '/admin/drawing-log';
 
     const [projects, setProjects] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);

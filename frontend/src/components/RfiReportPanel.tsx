@@ -7,11 +7,12 @@ interface RfiReportPanelProps {
     projectId: string;
     projectName?: string;
     initialMode?: 'view' | 'edit';
+    canEdit?: boolean;
     onModeChange?: (mode: 'view' | 'edit') => void;
     onClose?: () => void;
 }
 
-export default function RfiReportPanel({ projectId, projectName, initialMode = 'view', onModeChange, onClose }: RfiReportPanelProps) {
+export default function RfiReportPanel({ projectId, projectName, initialMode = 'view', canEdit = true, onModeChange, onClose }: RfiReportPanelProps) {
     const { showMessage } = useMessage();
     const [loading, setLoading] = useState(false);
     
@@ -240,7 +241,7 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                 <h3 style={{ fontSize: 18, color: 'var(--color-text-primary)' }}>RFI Module - {projectName}</h3>
                 <div style={{ display: 'flex', gap: 12 }}>
-                    {!editMode && <button className="btn btn-secondary" onClick={handleCreateNew}>Create New Report</button>}
+                    {!editMode && canEdit && <button className="btn btn-secondary" onClick={handleCreateNew}>Create New Report</button>}
                     {editMode ? (
                         <>
                             {currentReportId && currentReportId !== 'new' && (
@@ -269,7 +270,7 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                     Download Excel
                                 </button>
                             )}
-                            <button className="btn btn-secondary" onClick={() => { setEditMode(true); if (onModeChange) onModeChange('edit'); }}>Edit Draft</button>
+                            {canEdit && <button className="btn btn-secondary" onClick={() => { setEditMode(true); if (onModeChange) onModeChange('edit'); }}>Edit Draft</button>}
                         </>
                     )}
                 </div>
@@ -340,7 +341,7 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 </tbody>
                             </table>
                         </div>
-                        <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setRfiData([...rfiData, { isCustomRow: true, rfiNumber: '', questionNumber: '', clientRfiNumber: '', status: '', priority: '', sentDate: '', seqArea: '', rfiType: '', description: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom RFI</button></div>
+                        {canEdit && <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setRfiData([...rfiData, { isCustomRow: true, rfiNumber: '', questionNumber: '', clientRfiNumber: '', status: '', priority: '', sentDate: '', seqArea: '', rfiType: '', description: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom RFI</button></div>}
                         </>
                     )}
 
@@ -399,7 +400,7 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 </tbody>
                             </table>
                         </div>
-                        <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setCdrfiData([...cdrfiData, { isCustomRow: true, caldimCdrfiNo: '', clientCdrfiNo: '', status: '', priority: '', sentDate: '', seqArea: '', cdrfiType: '', description: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom CDRFI</button></div>
+                        {canEdit && <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setCdrfiData([...cdrfiData, { isCustomRow: true, caldimCdrfiNo: '', clientCdrfiNo: '', status: '', priority: '', sentDate: '', seqArea: '', cdrfiType: '', description: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom CDRFI</button></div>}
                         </>
                     )}
                 </div>

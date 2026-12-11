@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { isFullAccessUser } from '../../types';
 import { adminListProjects, userListProjects } from '../../services/projectApi';
@@ -15,7 +15,7 @@ export default function AdminWeeklyProgress() {
     const isFullAccess = isFullAccessUser(user?.role);
 
     // Determine mode and base path from the URL path itself
-    const currentPath = window.location.pathname;
+    const currentPath = useLocation().pathname;
     const basePath = currentPath.startsWith('/dashboard') ? '/dashboard/weekly-progress' : '/admin/weekly-progress';
     const rawUrlMode: 'view' | 'edit' = currentPath.endsWith('/edit') ? 'edit' : 'view';
 
@@ -97,8 +97,9 @@ export default function AdminWeeklyProgress() {
                                 projectId={urlProjectId}
                                 projectName={selectedProject.name}
                                 initialMode={urlMode}
+                                canEdit={canEditProject(selectedProject)}
                                 onClose={handleBack}
-                                onModeChange={(mode) => navigate(`/admin/weekly-progress/${urlProjectId}/${mode}`)}
+                                onModeChange={(mode) => navigate(`${basePath}/${urlProjectId}/${mode}`)}
                             />
                         </div>
                     </>

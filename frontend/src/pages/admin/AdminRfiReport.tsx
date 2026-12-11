@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { isFullAccessUser } from '../../types';
 import { adminListProjects, userListProjects } from '../../services/projectApi';
@@ -15,7 +15,7 @@ export default function AdminRfiReport() {
     const isFullAccess = isFullAccessUser(user?.role);
 
     // Determine mode and base path from the URL path itself
-    const currentPath = window.location.pathname;
+    const currentPath = useLocation().pathname;
     const basePath = currentPath.startsWith('/dashboard') ? '/dashboard/rfi-report' : '/admin/rfi-report';
     const rawUrlMode: 'view' | 'edit' = currentPath.endsWith('/edit') ? 'edit' : 'view';
 
@@ -82,7 +82,8 @@ export default function AdminRfiReport() {
                                 projectId={urlProjectId}
                                 projectName={selectedProject.name}
                                 initialMode={urlMode}
-                                onModeChange={(mode) => navigate(`/admin/rfi-report/${urlProjectId}/${mode}`)}
+                                canEdit={canEditProject(selectedProject)}
+                                onModeChange={(mode) => navigate(`${basePath}/${urlProjectId}/${mode}`)}
                             />
                         </div>
                     </>
