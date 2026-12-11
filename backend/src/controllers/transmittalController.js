@@ -140,6 +140,9 @@ exports.generateTransmittal = async (req, res) => {
     }
 
         const transmittalNums = results.map(r => `TR-${String(r.summary.transmittalNumber).padStart(3, '0')}`).join(', ');
+        const { logActivity, getActorFromReq } = require('../utils/logger');
+        await logActivity(getActorFromReq(req), 'Transmittals', `Generated transmittal ${transmittalNums}`);
+
         res.status(201).json({
             message: `${transmittalNums} generated successfully.`,
             transmittal: results[results.length - 1].transmittal,
@@ -481,6 +484,9 @@ exports.deleteTransmittal = async (req, res) => {
         console.error('[DeleteTransmittal] Error during Excel cleanup:', err.message);
     }
 
+    const { logActivity, getActorFromReq } = require('../utils/logger');
+    await logActivity(getActorFromReq(req), 'Transmittals', `Deleted transmittal TR-${String(doc.transmittalNumber).padStart(3, '0')}`);
+
     res.json({ message: `Transmittal TR-${String(doc.transmittalNumber).padStart(3, '0')} deleted.` });
 };
 
@@ -502,6 +508,9 @@ exports.voidTransmittal = async (req, res) => {
     
     transmittal.isVoided = true;
     await transmittal.save();
+
+    const { logActivity, getActorFromReq } = require('../utils/logger');
+    await logActivity(getActorFromReq(req), 'Transmittals', `Voided transmittal TR-${String(transmittal.transmittalNumber).padStart(3, '0')}`);
     
     res.json({ message: 'Transmittal voided successfully.', transmittal });
 };

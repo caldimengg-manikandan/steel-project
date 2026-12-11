@@ -122,6 +122,9 @@ exports.uploadCdrfiDrawing = async (req, res) => {
         runCdrfiExtraction(doc._id, fileRef);
     }
 
+    const { logActivity, getActorFromReq } = require('../utils/logger');
+    await logActivity(getActorFromReq(req), 'CDRFI', `Uploaded ${createdExtractions.length} CDRFI(s) to "${projectName}"`);
+
     res.status(202).json({
         message: `${createdExtractions.length} CDRFI drawing(s) scheduled for extraction.`,
         extractions: createdExtractions
