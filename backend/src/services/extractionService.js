@@ -537,6 +537,37 @@ async function _executePipeline(extractionId, fileRef, projectId, targetTransmit
             `[Extraction] ✓ ${updatedDoc.originalFileName} — ` +
             `confidence=${(confidence * 100).toFixed(0)}% — ${processingTimeMs}ms`
         );
+
+        // If targeting an already-existing Transmittal (e.g. "Existing Transmittal" upload or late-finishing batch item),
+        // automatically append this completed drawing if it is not already in that transmittal.
+        if (newStatus === 'completed' && targetTransmittalNumber != null && !isNaN(Number(targetTransmittalNumber))) {
+            try {
+                const Transmittal = require('../models/Transmittal');
+                const trNum = Number(targetTransmittalNumber);
+                const existingTr = await Transmittal.findOne({
+                    projectId,
+                    transmittalNumber: trNum
+                }).select('drawings.extractionId').lean();
+
+                if (existingTr) {
+                    const alreadyInTr = (existingTr.drawings || []).some(
+                        d => String(d.extractionId) === String(extractionId)
+                    );
+                    if (!alreadyInTr) {
+                        await generateTransmittal(
+                            projectId,
+                            updatedDoc.createdByAdminId,
+                            [extractionId],
+                            trNum
+                        );
+                        console.log(`[Extraction] Auto-synced ${updatedDoc.originalFileName} into existing TR-${String(trNum).padStart(3, '0')}`);
+                    }
+                }
+            } catch (trSyncErr) {
+                console.warn('[Extraction] Auto-sync to existing transmittal failed:', trSyncErr.message);
+            }
+        }
+
         return updatedDoc;
 
     } catch (err) {
