@@ -28,8 +28,33 @@ const DrawingExtraction = require('../models/DrawingExtraction');
 const RfiExtraction = require('../models/RfiExtraction');
 const CdrfiExtraction = require('../models/CdrfiExtraction');
 const Project = require('../models/Project');
+const DeletedStoragePath = require('../models/DeletedStoragePath');
+const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
+
+/**
+ * Removes any DeletedStoragePath entries that match a newly uploaded path or its ancestor folders
+ * so re-uploaded files and folders are never hidden in the Storage UI.
+ */
+async function clearDeletedPathMarkers(targetDir, fileName) {
+    try {
+        const cleanDir = (targetDir || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+        const fullPath = cleanDir ? `${cleanDir}/${fileName}` : fileName;
+        const segments = fullPath.split('/').filter(Boolean);
+        const candidates = [];
+        for (let i = 1; i <= segments.length; i++) {
+            candidates.push(segments.slice(0, i).join('/'));
+        }
+        if (candidates.length === 0) return;
+        const regexes = candidates.map(
+            p => new RegExp('^' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i')
+        );
+        await DeletedStoragePath.deleteMany({ path: { $in: regexes } });
+    } catch (err) {
+        console.warn('[FileGateway] Failed clearing DeletedStoragePath markers:', err.message);
+    }
+}
 
 /**
  * GET /api/files/browse?path=<relativePath>
@@ -92,7 +117,50 @@ exports.browse = async (req, res) => {
             mergeDocs(rfiDocs);
             mergeDocs(cdrfiDocs);
 
-            // Project-scoped RFI folder & file fallback:
+            // Also merge files stored in GridFS (e.g. non-drawing files, binders, gather sheets, Excel logs, or fallback uploads)
+            try {
+                if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+                    const gridfsDirRegex = new RegExp('^' + cleanReqPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(/|$)', 'i');
+                    const gridfsFiles = await mongoose.connection.db
+                        .collection('uploads.files')
+                        .find({ 'metadata.path': { $regex: gridfsDirRegex } })
+                        .project({ filename: 1, length: 1, uploadDate: 1, metadata: 1 })
+                        .toArray();
+
+                    gridfsFiles.forEach(gf => {
+                        const metaPath = (gf.metadata?.path || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+                        const fileName = gf.metadata?.originalName || gf.filename;
+                        if (!metaPath || !fileName) return;
+
+                        if (metaPath.toLowerCase() === cleanReqPath.toLowerCase()) {
+                            if (!dbEntriesMap[fileName]) {
+                                dbEntriesMap[fileName] = {
+                                    name: fileName,
+                                    type: 'file',
+                                    size: gf.length || 0,
+                                    modified: (gf.uploadDate || new Date()).toISOString(),
+                                    uploadedBy: gf.metadata?.uploadedBy
+                                };
+                            }
+                        } else if (metaPath.toLowerCase().startsWith(cleanReqPath.toLowerCase() + '/')) {
+                            const relSub = metaPath.slice(cleanReqPath.length + 1);
+                            const firstFolder = relSub.split('/').filter(Boolean)[0];
+                            if (firstFolder && !dbEntriesMap[firstFolder]) {
+                                dbEntriesMap[firstFolder] = {
+                                    name: firstFolder,
+                                    type: 'directory',
+                                    size: null,
+                                    modified: (gf.uploadDate || new Date()).toISOString()
+                                };
+                            }
+                        }
+                    });
+                }
+            } catch (gfsBrowseErr) {
+                console.warn('[FileGateway] GridFS browse merge error:', gfsBrowseErr.message);
+            }
+
+            // Project-scoped RFI folder & file fallback + legacy relative storageGatewayPath recovery:
             // When browsing inside a project (e.g. "Projects/2121 VIRGINIA AVENUE"),
             // guarantee the 'RFIs' folder is shown alongside other sheet folders,
             // and when inside "Projects/2121 VIRGINIA AVENUE/RFIs", show all project RFIs.
@@ -106,6 +174,36 @@ exports.browse = async (req, res) => {
                 if (projectIds.length > 0) {
                     const isProjectRoot = pathSegments.length === 2;
                     const isRfiFolder = pathSegments.length === 3 && pathSegments[2].toLowerCase() === 'rfis';
+
+                    // Also include any project DrawingExtraction whose storageGatewayPath was saved without the "Projects/<name>/" prefix
+                    const projDrawings = await DrawingExtraction.find({
+                        projectId: { $in: projectIds },
+                        storageGatewayPath: { $exists: true, $ne: '' }
+                    }).select('storageGatewayPath originalFileName fileSize createdAt uploadedBy').lean();
+
+                    const projectBasePrefix = `Projects/${projFolderName}`;
+                    const subPathInsideProject = pathSegments.slice(2).join('/');
+
+                    projDrawings.forEach(d => {
+                        const rawP = (d.storageGatewayPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+                        if (!rawP || /^projects\//i.test(rawP)) return;
+                        const normalizedP = `${projectBasePrefix}/${rawP}`;
+                        if (!normalizedP.toLowerCase().startsWith(cleanReqPath.toLowerCase() + '/')) return;
+                        const rel = normalizedP.slice(cleanReqPath.length + 1);
+                        const parts = rel.split('/').filter(Boolean);
+                        if (parts.length === 0) return;
+                        const name = parts[0];
+                        const isFile = parts.length === 1;
+                        if (!dbEntriesMap[name]) {
+                            dbEntriesMap[name] = {
+                                name,
+                                type: isFile ? 'file' : 'directory',
+                                size: isFile ? (d.fileSize || 0) : null,
+                                modified: (d.createdAt || new Date()).toISOString(),
+                                uploadedBy: d.uploadedBy
+                            };
+                        }
+                    });
 
                     if (isProjectRoot) {
                         const hasRfis = await RfiExtraction.exists({ projectId: { $in: projectIds } });
@@ -328,6 +426,30 @@ exports.download = async (req, res) => {
                 }
             }
 
+            // 3. Direct GridFS fallback by metadata.path + filename (covers non-drawing files like binders, gather sheets, Excel, etc.)
+            try {
+                if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+                    const cleanDirPath = path.posix.dirname(req.query.path.replace(/\\/g, '/')).replace(/^\/+/, '').replace(/\/+$/, '');
+                    const gfsDoc = await mongoose.connection.db.collection('uploads.files').findOne({
+                        $and: [
+                            { $or: [{ filename: fileName }, { 'metadata.originalName': fileName }] },
+                            ...(cleanDirPath && cleanDirPath !== '.' ? [{ 'metadata.path': new RegExp('^' + cleanDirPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i') }] : [])
+                        ]
+                    });
+                    if (gfsDoc) {
+                        const { getBucket } = require('../utils/gridfs');
+                        const bucket = getBucket();
+                        if (bucket) {
+                            if (gfsDoc.contentType) res.setHeader('Content-Type', gfsDoc.contentType);
+                            res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(gfsDoc.metadata?.originalName || fileName)}"`);
+                            return bucket.openDownloadStream(gfsDoc._id).pipe(res);
+                        }
+                    }
+                }
+            } catch (directGfsErr) {
+                console.warn('[FileGateway] Direct GridFS fallback failed:', directGfsErr.message);
+            }
+
             throw sgErr;
         }
     } catch (err) {
@@ -387,6 +509,7 @@ exports.upload = async (req, res) => {
                     file.originalname,
                     file.buffer
                 );
+                await clearDeletedPathMarkers(finalTargetDir, file.originalname);
                 results.push({
                     name: file.originalname,
                     size: file.size,

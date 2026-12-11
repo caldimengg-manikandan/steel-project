@@ -1105,18 +1105,36 @@ async function uploadFolder(req, res) {
                 if (bucket) {
                     const uploadStream = bucket.openUploadStream(file.originalname, {
                         contentType: file.mimetype,
-                        metadata: { originalName: file.originalname, path: cleanTargetDir }
+                        metadata: { originalName: file.originalname, path: cleanTargetDir, uploadedBy }
                     });
                     fs.createReadStream(file.path).pipe(uploadStream);
                     await new Promise((resolve, reject) => {
                         uploadStream.on('finish', resolve);
                         uploadStream.on('error', reject);
                     });
-                    console.log(`[FolderUpload] Stored to GridFS (local fallback): ${file.originalname}`);
+                    storageGatewayPath = `${cleanTargetDir}/${file.originalname}`;
+                    console.log(`[FolderUpload] Stored to GridFS (local fallback): ${storageGatewayPath}`);
                 }
             } catch (err) {
                 console.warn('[FolderUpload] GridFS store skipped or failed:', err.message);
             }
+        }
+
+        // Clear any old DeletedStoragePath markers for this path/parent folders so re-uploaded files appear in UI
+        try {
+            const DeletedStoragePath = require('../models/DeletedStoragePath');
+            const fullUploadedPath = `${cleanTargetDir}/${file.originalname}`.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+            const segs = fullUploadedPath.split('/').filter(Boolean);
+            const pathRegexes = [];
+            for (let sIdx = 1; sIdx <= segs.length; sIdx++) {
+                const prefix = segs.slice(0, sIdx).join('/');
+                pathRegexes.push(new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'));
+            }
+            if (pathRegexes.length > 0) {
+                await DeletedStoragePath.deleteMany({ path: { $in: pathRegexes } });
+            }
+        } catch (delClearErr) {
+            console.warn('[FolderUpload] Failed clearing DeletedStoragePath markers:', delClearErr.message);
         }
 
         uploadResults.push({ name: file.originalname, path: relativePath, status: 'stored' });

@@ -913,7 +913,7 @@ export default function ProjectView() {
                         </div>
 
                         {/* ── Bottom two-column section ── */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start' }}>
 
                             {/* Progress panel */}
                             <div className="card">
@@ -942,6 +942,30 @@ export default function ProjectView() {
                                             </div>
                                         </div>
                                     ))}
+
+                                    {rebalancedScopeOfWork.length > 0 && (
+                                        <div style={{ borderTop: '1px solid var(--color-border-light)', paddingTop: 14 }}>
+                                            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)', marginBottom: 10 }}>
+                                                Scope of Work Breakdown ({rebalancedScopeOfWork.length})
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto', paddingRight: 4 }}>
+                                                {rebalancedScopeOfWork.map((sow: any, idx: number) => {
+                                                    const isHold = ['hold', 'on hold', 'on_hold'].includes(String(sow.status || '').toLowerCase().trim());
+                                                    return (
+                                                        <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', borderRadius: 'var(--radius-md)', background: 'var(--color-bg-page)', border: '1px solid var(--color-border-light)', fontSize: 12 }}>
+                                                            <span style={{ fontWeight: 600, color: isHold ? 'var(--color-text-muted)' : 'var(--color-text-primary)' }}>
+                                                                {sow.name} <span style={{ fontWeight: 500, color: 'var(--color-text-muted)' }}>({sow.percentage || 0}%)</span>
+                                                            </span>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                                <span style={{ color: '#2563eb', fontWeight: 600 }}>App {sow.approval || 0}%</span>
+                                                                <span style={{ color: '#16a34a', fontWeight: 600 }}>Fab {sow.fabrication || 0}%</span>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -961,7 +985,7 @@ export default function ProjectView() {
                                         {seqTotal === 0 ? (
                                             <div className="table-empty" style={{ padding: '24px 0' }}>No sequences defined for this project.</div>
                                         ) : (
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 360, overflowY: 'auto', paddingRight: 4 }}>
                                                 {seqs.map((seq: any, idx: number) => {
                                                     const done = seq.status === 'Completed';
                                                     return (
