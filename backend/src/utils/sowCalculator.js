@@ -167,9 +167,10 @@ function extractEffectiveSequences(project) {
                     status: seq?.status === 'Completed' ? 'Completed' : 'Not Completed',
                     parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
                     deadline: seq?.deadline || null,
-                    approvalDate: seq?.approvalDate || sow.approvalDate || defaultAppDate,
+                    approvalDate: seq?.approvalDate || null,
                     fabricationDate: seq?.fabricationDate || null,
-                    bfaDate: seq?.bfaDate || null
+                    bfaDate: seq?.bfaDate || null,
+                    remarks: seq?.remarks || ''
                 });
             });
         }
@@ -185,9 +186,10 @@ function extractEffectiveSequences(project) {
                     status: sow.status === 'Completed' ? 'Completed' : 'Not Completed',
                     parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
                     deadline: sow.deadline || null,
-                    approvalDate: sow.approvalDate || defaultAppDate,
+                    approvalDate: sow.approvalDate || null,
                     fabricationDate: sow.fabricationDate || null,
-                    bfaDate: sow.bfaDate || null
+                    bfaDate: sow.bfaDate || null,
+                    remarks: sow.remarks || ''
                 });
             }
         });
@@ -207,11 +209,78 @@ function extractEffectiveSequences(project) {
                 status: sow.status === 'Completed' ? 'Completed' : 'Not Completed',
                 parentStatus: isSowHold ? 'Hold' : (sow.status || 'Yet to Start'),
                 deadline: sow.deadline || null,
-                approvalDate: sow.approvalDate || defaultAppDate,
+                approvalDate: sow.approvalDate || null,
                 fabricationDate: sow.fabricationDate || null,
-                bfaDate: sow.bfaDate || null
+                bfaDate: sow.bfaDate || null,
+                remarks: sow.remarks || ''
             };
         });
 }
 
-module.exports = { calculateSowProgress, rebalanceSowPercentages, extractEffectiveSequences };
+/**
+ * Updates approvalDate or fabricationDate on matching SOWs / Sequences of a Project
+ * to the latest upload date when drawings are uploaded for those sequences.
+ */
+async function syncSequenceUploadDates(project, sequences, uploadPurpose) {
+    if (!project || !Array.isArray(sequences) || sequences.length === 0) return false;
+
+    const uploadDate = new Date();
+    const dateField = uploadPurpose === 'Approval' ? 'approvalDate' : 'fabricationDate';
+    const norm = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const selectedRaw = sequences.map(s => String(s || '').trim().toLowerCase()).filter(Boolean);
+    const selectedNorm = sequences.map(norm).filter(Boolean);
+
+    const matchesSelected = (candidate, parentName = '') => {
+        if (!candidate && !parentName) return false;
+        const combined = parentName ? `${candidate} (${parentName})` : candidate;
+        const cLow = String(candidate || '').trim().toLowerCase();
+        const combLow = combined.trim().toLowerCase();
+        if (selectedRaw.includes(cLow) || selectedRaw.includes(combLow)) return true;
+        const cNorm = norm(candidate);
+        const combNorm = norm(combined);
+        return selectedNorm.includes(cNorm) || selectedNorm.includes(combNorm);
+    };
+
+    let modified = false;
+
+    const updateSowArray = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(sow => {
+            const sowName = String(sow.name || '').trim();
+            if (Array.isArray(sow.sequences) && sow.sequences.length > 0) {
+                sow.sequences.forEach(seq => {
+                    if (matchesSelected(seq.name, sowName) || matchesSelected(sowName)) {
+                        seq[dateField] = uploadDate;
+                        modified = true;
+                    }
+                });
+            }
+            if (matchesSelected(sowName)) {
+                sow[dateField] = uploadDate;
+                modified = true;
+            }
+        });
+    };
+
+    updateSowArray(project.scopeOfWork);
+    updateSowArray(project.additionalScopeOfWork);
+
+    if (Array.isArray(project.sequences)) {
+        project.sequences.forEach(seq => {
+            if (matchesSelected(seq.name)) {
+                seq[dateField] = uploadDate;
+                modified = true;
+            }
+        });
+    }
+
+    if (modified) {
+        project.markModified('scopeOfWork');
+        project.markModified('additionalScopeOfWork');
+        project.markModified('sequences');
+        await project.save({ validateModifiedOnly: true });
+    }
+    return modified;
+}
+
+module.exports = { calculateSowProgress, rebalanceSowPercentages, extractEffectiveSequences, syncSequenceUploadDates };

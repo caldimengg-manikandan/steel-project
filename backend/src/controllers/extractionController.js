@@ -133,6 +133,20 @@ exports.uploadAndExtract = async (req, res) => {
         });
     }
 
+    // Auto-populate / update approvalDate or fabricationDate on matching SOWs/Sequences with the latest upload date
+    if (savedDocs.length > 0 && Array.isArray(sequences) && sequences.length > 0) {
+        try {
+            const Project = require('../models/Project');
+            const project = await Project.findById(projectId);
+            if (project) {
+                const { syncSequenceUploadDates } = require('../utils/sowCalculator');
+                await syncSequenceUploadDates(project, sequences, uploadPurpose);
+            }
+        } catch (dateSyncErr) {
+            console.warn('[Upload] Failed to update sequence upload dates:', dateSyncErr.message);
+        }
+    }
+
     const { logActivity, getActorFromReq } = require('../utils/logger');
     await logActivity(getActorFromReq(req), 'Drawings', `Uploaded ${req.files.length} drawing(s) to project`);
 

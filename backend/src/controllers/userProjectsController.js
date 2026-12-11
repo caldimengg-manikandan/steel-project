@@ -135,7 +135,8 @@ async function updateProjectSequences(req, res) {
             deadline: s.deadline || null,
             approvalDate: s.approvalDate || null,
             fabricationDate: s.fabricationDate || null,
-            bfaDate: s.bfaDate || null
+            bfaDate: s.bfaDate || null,
+            remarks: s.remarks !== undefined ? String(s.remarks) : ''
         }));
     }
     if (scopeOfWork && Array.isArray(scopeOfWork)) {
@@ -149,13 +150,15 @@ async function updateProjectSequences(req, res) {
             fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
             bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
             deadline: s.deadline ? new Date(s.deadline) : null,
+            remarks: s.remarks !== undefined ? String(s.remarks) : '',
             sequences: Array.isArray(s.sequences) ? s.sequences.map((seq, seqIdx) => ({
                 name: (seq.name || '').trim() || `SEQ ${String(seqIdx + 1).padStart(2, '0')}`,
                 status: seq.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: seq.deadline || null,
                 approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : null,
                 fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null,
-                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null
+                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null,
+                remarks: seq.remarks !== undefined ? String(seq.remarks) : ''
             })) : []
         }));
         project.scopeOfWork = rebalanceSowPercentages(mappedSow);
@@ -169,7 +172,8 @@ async function updateProjectSequences(req, res) {
                     deadline: s.deadline || null,
                     approvalDate: s.approvalDate ? new Date(s.approvalDate) : null,
                     fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
-                    bfaDate: s.bfaDate ? new Date(s.bfaDate) : null
+                    bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
+                    remarks: s.remarks !== undefined ? String(s.remarks) : ''
                 }));
             }
         }

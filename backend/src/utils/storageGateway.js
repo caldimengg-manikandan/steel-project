@@ -78,9 +78,17 @@ function getLocalPath(relativePath) {
     return directPath;
 }
 
+let agentOfflineUntil = 0;
+const AGENT_OFFLINE_COOLDOWN_MS = 30000; // 30s cooldown when Windows Storage Agent is offline
+
 async function agentFetch(endpoint, options = {}) {
+    if (Date.now() < agentOfflineUntil) {
+        throw new Error('Cannot reach Storage Agent (cached offline)');
+    }
+
     const url = `${AGENT_URL}${endpoint}`;
-    const timeoutMs = options.timeoutMs || 8000;
+    const isReadProbe = !options.method || options.method === 'GET';
+    const timeoutMs = options.timeoutMs || (isReadProbe ? 3000 : 8000);
     const signal = options.signal || getTimeoutSignal(timeoutMs);
     const start = Date.now();
 
@@ -98,10 +106,19 @@ async function agentFetch(endpoint, options = {}) {
             signal,
         });
 
+        if (response.status >= 500) {
+            agentOfflineUntil = Date.now() + AGENT_OFFLINE_COOLDOWN_MS;
+        } else {
+            agentOfflineUntil = 0;
+        }
+
         const duration = Date.now() - start;
         console.log(`[StorageGateway] agentFetch SUCCESS -> ${options.method || 'GET'} ${url} HTTP ${response.status} (${duration}ms)`);
         return response;
     } catch (err) {
+        if (isAgentUnavailableError(err)) {
+            agentOfflineUntil = Date.now() + AGENT_OFFLINE_COOLDOWN_MS;
+        }
         const duration = Date.now() - start;
         console.error(`[StorageGateway] agentFetch ERROR -> ${options.method || 'GET'} ${url} after ${duration}ms:`, err.message);
         throw err;

@@ -225,10 +225,10 @@ function detectChanges(extractions, drawingLog) {
         let matchedData = null;
         if (drawingNumber && logMap[drawingNumber]) {
             matchedData = logMap[drawingNumber];
-        } else if (drawingTitle && titleMap[drawingTitle]) {
+        } else if (!drawingNumber && drawingTitle && titleMap[drawingTitle]) {
+            // Only fall back to title matching if the drawingNumber itself is missing/empty;
+            // different sheets (e.g. F-10.00, F-16.00, F-28.00) often share the same title like "EMBED PLATE DETAILS".
             matchedData = titleMap[drawingTitle];
-            // Crucial: override the extracted drawingNumber to the original master log's number
-            // so it is forced to merge (append) into the existing drawing row by Title!
             f.drawingNumber = matchedData.origNum;
         }
 

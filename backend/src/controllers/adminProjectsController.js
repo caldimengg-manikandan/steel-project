@@ -519,9 +519,10 @@ async function updateProject(req, res) {
             name: (s.name || '').trim() || `Seq ${idx + 1}`,
             status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
             deadline: s.deadline || null,
-            approvalDate: s.approvalDate ? new Date(s.approvalDate) : today,
+            approvalDate: s.approvalDate ? new Date(s.approvalDate) : null,
             fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
-            bfaDate: s.bfaDate ? new Date(s.bfaDate) : null
+            bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
+            remarks: s.remarks !== undefined ? String(s.remarks) : ''
         }));
     }
     if (scopeOfWork !== undefined && Array.isArray(scopeOfWork)) {
@@ -531,17 +532,19 @@ async function updateProject(req, res) {
             approval: Number(s.approval) || 0,
             fabrication: Number(s.fabrication) || 0,
             status: s.status || 'Yet to Start',
-            approvalDate: s.approvalDate ? new Date(s.approvalDate) : (s.approvalDate === null ? null : today),
+            approvalDate: s.approvalDate ? new Date(s.approvalDate) : null,
             fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
             bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
             deadline: s.deadline ? new Date(s.deadline) : null,
+            remarks: s.remarks !== undefined ? String(s.remarks) : '',
             sequences: Array.isArray(s.sequences) ? s.sequences.map((seq, seqIdx) => ({
                 name: (seq.name || '').trim() || `SEQ ${String(seqIdx + 1).padStart(2, '0')}`,
                 status: seq.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: seq.deadline || null,
-                approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : today,
+                approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : null,
                 fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null,
-                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null
+                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null,
+                remarks: seq.remarks !== undefined ? String(seq.remarks) : ''
             })) : []
         }));
         project.scopeOfWork = rebalanceSowPercentages(mappedSow);
@@ -553,17 +556,19 @@ async function updateProject(req, res) {
             approval: Number(s.approval) || 0,
             fabrication: Number(s.fabrication) || 0,
             status: s.status || 'Yet to Start',
-            approvalDate: s.approvalDate ? new Date(s.approvalDate) : (s.approvalDate === null ? null : today),
+            approvalDate: s.approvalDate ? new Date(s.approvalDate) : null,
             fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
             bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
             deadline: s.deadline ? new Date(s.deadline) : null,
+            remarks: s.remarks !== undefined ? String(s.remarks) : '',
             sequences: Array.isArray(s.sequences) ? s.sequences.map((seq, seqIdx) => ({
                 name: (seq.name || '').trim() || `SEQ ${String(seqIdx + 1).padStart(2, '0')}`,
                 status: seq.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: seq.deadline || null,
-                approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : today,
+                approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : null,
                 fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null,
-                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null
+                bfaDate: seq.bfaDate ? new Date(seq.bfaDate) : null,
+                remarks: seq.remarks !== undefined ? String(seq.remarks) : ''
             })) : []
         }));
     }
@@ -575,9 +580,10 @@ async function updateProject(req, res) {
                 name: s.name,
                 status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
                 deadline: s.deadline || null,
-                approvalDate: s.approvalDate ? new Date(s.approvalDate) : today,
+                approvalDate: s.approvalDate ? new Date(s.approvalDate) : null,
                 fabricationDate: s.fabricationDate ? new Date(s.fabricationDate) : null,
-                bfaDate: s.bfaDate ? new Date(s.bfaDate) : null
+                bfaDate: s.bfaDate ? new Date(s.bfaDate) : null,
+                remarks: s.remarks !== undefined ? String(s.remarks) : ''
             }));
         }
     }
@@ -1225,6 +1231,16 @@ async function uploadFolder(req, res) {
 
     const storedCount = uploadResults.filter(r => r.status === 'stored').length;
     const failedCount = uploadResults.filter(r => r.status === 'failed').length;
+
+    // Auto-populate / update approvalDate or fabricationDate on matching SOWs/Sequences with the latest upload date
+    if (storedCount > 0 && Array.isArray(sequences) && sequences.length > 0) {
+        try {
+            const { syncSequenceUploadDates } = require('../utils/sowCalculator');
+            await syncSequenceUploadDates(project, sequences, uploadPurpose);
+        } catch (dateSyncErr) {
+            console.warn('[FolderUpload] Failed to update sequence upload dates:', dateSyncErr.message);
+        }
+    }
 
     res.status(202).json({
         message: `${storedCount} file(s) stored on server. ${savedDocs.length} drawing(s) queued for extraction.${failedCount > 0 ? ` (${failedCount} files failed to store)` : ''}`,

@@ -269,7 +269,8 @@ const projectSchema = new mongoose.Schema(
                 deadline: { type: Date },
                 approvalDate: { type: Date, default: null },
                 fabricationDate: { type: Date, default: null },
-                bfaDate: { type: Date, default: null }
+                bfaDate: { type: Date, default: null },
+                remarks: { type: String, default: '' }
             }],
             default: []
         },
@@ -286,6 +287,7 @@ const projectSchema = new mongoose.Schema(
                 fabricationDate: { type: Date, default: null },
                 bfaDate: { type: Date, default: null },
                 deadline: { type: Date, default: null },
+                remarks: { type: String, default: '' },
                 sequences: {
                     type: [{
                         name: { type: String, required: true },
@@ -293,7 +295,8 @@ const projectSchema = new mongoose.Schema(
                         deadline: { type: Date },
                         approvalDate: { type: Date, default: null },
                         fabricationDate: { type: Date, default: null },
-                        bfaDate: { type: Date, default: null }
+                        bfaDate: { type: Date, default: null },
+                        remarks: { type: String, default: '' }
                     }],
                     default: []
                 }
@@ -313,6 +316,7 @@ const projectSchema = new mongoose.Schema(
                 fabricationDate: { type: Date, default: null },
                 bfaDate: { type: Date, default: null },
                 deadline: { type: Date, default: null },
+                remarks: { type: String, default: '' },
                 sequences: {
                     type: [{
                         name: { type: String, required: true },
@@ -320,7 +324,8 @@ const projectSchema = new mongoose.Schema(
                         deadline: { type: Date },
                         approvalDate: { type: Date, default: null },
                         fabricationDate: { type: Date, default: null },
-                        bfaDate: { type: Date, default: null }
+                        bfaDate: { type: Date, default: null },
+                        remarks: { type: String, default: '' }
                     }],
                     default: []
                 }

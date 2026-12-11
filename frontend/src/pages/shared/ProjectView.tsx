@@ -83,6 +83,7 @@ export default function ProjectView() {
     }, [id]);
 
     const [project, setProject] = useState<Project | null>(null);
+    const [seqRemarksEdits, setSeqRemarksEdits] = useState<Record<string, string>>({});
     const [allRevisions, setAllRevisions] = useState<any[]>([]); // Populated from Extractions
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -471,6 +472,12 @@ export default function ProjectView() {
     useEffect(() => {
         fetchData();
     }, [fetchData]);
+
+    useEffect(() => {
+        if (activeTab === 'info') {
+            fetchData(true);
+        }
+    }, [activeTab, fetchData]);
 
     const derivedSequences = useMemo(() => {
         return getProjectTargetSequences(project);
@@ -1751,6 +1758,7 @@ export default function ProjectView() {
                                                 <th style={{ padding: '10px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Approval Date</th>
                                                 <th style={{ padding: '10px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>BFA</th>
                                                 <th style={{ padding: '10px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Fabrication Date</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Remarks</th>
                                                 <th style={{ padding: '10px 12px', textAlign: 'center', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>Status</th>
                                             </tr>
                                         </thead>
@@ -1834,7 +1842,8 @@ export default function ProjectView() {
                                                                 status: (nextStatus as any),
                                                                 approvalDate: (updates.approvalDate !== undefined ? updates.approvalDate : targetSow.approvalDate) as any,
                                                                 fabricationDate: (updates.fabricationDate !== undefined ? updates.fabricationDate : targetSow.fabricationDate) as any,
-                                                                bfaDate: (updates.bfaDate !== undefined ? updates.bfaDate : targetSow.bfaDate) as any
+                                                                bfaDate: (updates.bfaDate !== undefined ? updates.bfaDate : targetSow.bfaDate) as any,
+                                                                remarks: (updates.remarks !== undefined ? updates.remarks : targetSow.remarks) as any
                                                             } as any;
                                                             updatedSow = rebalanceSowPercentages(updatedSow);
                                                             setProject({ ...project, scopeOfWork: updatedSow });
@@ -1887,7 +1896,7 @@ export default function ProjectView() {
                                                                 className="form-control form-control-sm"
                                                                 style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
                                                                 value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                                onChange={(e) => handleUpdateSequence({ approvalDate: e.target.value })}
+                                                                onChange={(e) => handleUpdateSequence({ approvalDate: e.target.value || null })}
                                                                 disabled={isHold || !canEditSequences}
                                                             />
                                                         </td>
@@ -1897,7 +1906,7 @@ export default function ProjectView() {
                                                                 className="form-control form-control-sm"
                                                                 style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
                                                                 value={seq.bfaDate ? String(seq.bfaDate).split('T')[0] : ''}
-                                                                onChange={(e) => handleUpdateSequence({ bfaDate: e.target.value })}
+                                                                onChange={(e) => handleUpdateSequence({ bfaDate: e.target.value || null })}
                                                                 disabled={isHold || !canEditSequences}
                                                             />
                                                         </td>
@@ -1907,9 +1916,44 @@ export default function ProjectView() {
                                                                 className="form-control form-control-sm"
                                                                 style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
                                                                 value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                                onChange={(e) => handleUpdateSequence({ fabricationDate: e.target.value })}
+                                                                onChange={(e) => handleUpdateSequence({ fabricationDate: e.target.value || null })}
                                                                 disabled={isHold || !canEditSequences}
                                                             />
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', minWidth: 160 }}>
+                                                            {(() => {
+                                                                const remKey = `${seq.source || 'seq'}_${seq.sowIndex ?? 'x'}_${seq.seqIndex ?? idx}`;
+                                                                const savedRem = seq.remarks || '';
+                                                                const draftRem = seqRemarksEdits[remKey] !== undefined ? seqRemarksEdits[remKey] : savedRem;
+                                                                return (
+                                                                    <input
+                                                                        type="text"
+                                                                        className="form-control form-control-sm"
+                                                                        placeholder="Enter remarks..."
+                                                                        style={{ width: '100%', minWidth: 150, height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                        value={draftRem}
+                                                                        onChange={(e) => setSeqRemarksEdits(prev => ({ ...prev, [remKey]: e.target.value }))}
+                                                                        onBlur={() => {
+                                                                            if (!canEditSequences || isHold) return;
+                                                                            const nextVal = draftRem;
+                                                                            if (nextVal !== savedRem) {
+                                                                                handleUpdateSequence({ remarks: nextVal });
+                                                                            }
+                                                                            setSeqRemarksEdits(prev => {
+                                                                                const copy = { ...prev };
+                                                                                delete copy[remKey];
+                                                                                return copy;
+                                                                            });
+                                                                        }}
+                                                                        onKeyDown={(e) => {
+                                                                            if (e.key === 'Enter') {
+                                                                                (e.target as HTMLInputElement).blur();
+                                                                            }
+                                                                        }}
+                                                                        disabled={isHold || !canEditSequences}
+                                                                    />
+                                                                );
+                                                            })()}
                                                         </td>
                                                         <td style={{ padding: '10px 14px', textAlign: 'center' }}>
                                                             <div style={{

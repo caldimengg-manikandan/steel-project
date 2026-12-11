@@ -415,22 +415,41 @@ export default function UserCdrfi() {
         queued: { label: 'Queued', color: '#374151', bg: '#f3f4f6', dot: '#9ca3af' },
     };
 
-    // Green tick mark for completed status in CDRFI
-    const StatusChip = ({ status }: { status: string }) => {
-        if (status === 'completed') {
+    const isRfiClosed = (r: any): boolean => {
+        if ((r?.status || '').toUpperCase() === 'CLOSED') return true;
+        if (r?.responseAttachmentUrl || r?.responseAttachmentName || r?.responseAttachmentGridFsId || r?.responseAttachmentStorageGatewayPath) return true;
+        if (r?.response && String(r.response).trim() !== '') return true;
+        return false;
+    };
+
+    const StatusChip = ({ status, rfis }: { status: string; rfis?: any[] }) => {
+        if (status === 'processing') return <span className="badge badge-warning">Parsing...</span>;
+        if (status === 'queued') return <span className="badge badge-neutral">Queued</span>;
+        if (status === 'failed') return <span className="badge badge-danger">Failed</span>;
+
+        const items = rfis || [];
+        if (items.length === 0) {
+            return <span style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>—</span>;
+        }
+
+        const allClosed = items.length > 0 && items.every(isRfiClosed);
+
+        if (allClosed) {
             return (
-                <span title="Completed" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, borderRadius: '50%', background: '#dcfce7', color: '#16a34a' }}>
+                <span title="All Responses Closed" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, borderRadius: '50%', background: '#dcfce7', color: '#16a34a' }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="20 6 9 17 4 12" />
                     </svg>
                 </span>
             );
         }
-        const s = statusConfig[status] || statusConfig.queued;
+
         return (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 20, background: s.bg, color: s.color, fontSize: 12, fontWeight: 600 }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: s.dot, display: 'inline-block' }} />
-                {s.label}
+            <span title="Open Questions Pending" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, borderRadius: '50%', background: '#fee2e2', color: '#dc2626' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
             </span>
         );
     };
@@ -868,7 +887,7 @@ export default function UserCdrfi() {
                                                             OPEN: { label: 'Open', bg: '#fee2e2', color: '#991b1b', dot: '#ef4444' },
                                                             CLOSED: { label: 'Closed', bg: '#dcfce7', color: '#166534', dot: '#22c55e' }
                                                         };
-                                                        const s = rfiStatusConfig[rfi.status] || rfiStatusConfig.OPEN;
+                                                        const s = isRfiClosed(rfi) ? rfiStatusConfig.CLOSED : rfiStatusConfig.OPEN;
                                                         return (
                                                             <div key={key} style={{ borderBottom: '1px solid var(--color-border-light)' }}>
                                                                 <div onClick={() => setExpanded(isExp ? null : key)} style={{ display: 'grid', gridTemplateColumns: '1.2fr 110px 140px 110px 105px 30px', padding: '14px 20px', cursor: 'pointer', alignItems: 'center' }}>
@@ -1000,7 +1019,7 @@ export default function UserCdrfi() {
                                                                 <IconChevron open={isExp} />
                                                                 <span style={{ fontSize: 13, fontWeight: 500, color: '#2563eb' }}>{ext.originalFileName}</span>
                                                             </div>
-                                                            <StatusChip status={ext.status} />
+                                                            <StatusChip status={ext.status} rfis={ext.rfis} />
                                                             <span style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: rfiCount > 0 ? '#2563eb' : '#94a3b8' }}>{rfiCount}</span>
                                                             <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{ext.uploadedBy}</span>
                                                             <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{formatDate(ext.createdAt)}</span>
@@ -1110,7 +1129,7 @@ export default function UserCdrfi() {
                                                                                 </div>
                                                                                 <div>
                                                                                     <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Status</div>
-                                                                                    <div style={{ fontSize: 11, fontWeight: 700, color: 'white', background: rfi.status === 'CLOSED' ? '#16a34a' : '#dc2626', padding: '3px 8px', borderRadius: 20, textAlign: 'center' }}>{rfi.status || 'OPEN'}</div>
+                                                                                    <div style={{ fontSize: 11, fontWeight: 700, color: 'white', background: isRfiClosed(rfi) ? '#16a34a' : '#dc2626', padding: '3px 8px', borderRadius: 20, textAlign: 'center' }}>{isRfiClosed(rfi) ? 'CLOSED' : 'OPEN'}</div>
                                                                                 </div>
                                                                             </div>
                                                                         );

@@ -17,6 +17,7 @@ export interface DerivedSequenceItem {
     approvalDate?: string | Date | null;
     fabricationDate?: string | Date | null;
     bfaDate?: string | Date | null;
+    remarks?: string;
     source?: string;
     sowIndex?: number;
     seqIndex?: number;
@@ -47,7 +48,7 @@ export function getProjectTargetSequences(project: any): DerivedSequenceItem[] {
             sow.sequences.forEach((seq: any, seqIdx: number) => {
                 const sName = String(typeof seq === 'string' ? seq : (seq?.name || '')).trim();
                 if (sName) {
-                    const effectiveApprovalDate = seq.approvalDate || sow.approvalDate || defaultAppDate;
+                    const effectiveApprovalDate = seq.approvalDate || null;
                     sowSubSeqs.push({
                         ...seq,
                         approvalDate: effectiveApprovalDate,
@@ -69,7 +70,7 @@ export function getProjectTargetSequences(project: any): DerivedSequenceItem[] {
         project.sequences.forEach((seq: any, idx: number) => {
             const sName = String(typeof seq === 'string' ? seq : (seq?.name || '')).trim();
             if (sName) {
-                const effectiveApprovalDate = seq.approvalDate || defaultAppDate;
+                const effectiveApprovalDate = seq.approvalDate || null;
                 topLevelSeqs.push({
                     ...seq,
                     approvalDate: effectiveApprovalDate,
@@ -88,7 +89,7 @@ export function getProjectTargetSequences(project: any): DerivedSequenceItem[] {
             const sowName = String(sow.name || sow || '').trim();
             if (!Array.isArray(sow.sequences) || sow.sequences.length === 0) {
                 if (sowName) {
-                    const effectiveApprovalDate = sow.approvalDate || defaultAppDate;
+                    const effectiveApprovalDate = sow.approvalDate || null;
                     result.push({
                         ...sow,
                         approvalDate: effectiveApprovalDate,
