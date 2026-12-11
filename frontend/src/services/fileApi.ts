@@ -216,6 +216,7 @@ export async function uploadFolder(
         const xhr = new XMLHttpRequest();
         xhr.open('POST', `${BASE}/admin/projects/${String(projectId)}/upload-folder`);
         xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.timeout = 300000; // 5 minute timeout per file so large PDFs/binders don't time out, while dropped connections don't freeze forever
 
         let lastLoaded = 0;
         let lastTime = Date.now();
@@ -264,6 +265,14 @@ export async function uploadFolder(
 
         xhr.onerror = () => {
             reject(new Error('Network error occurred'));
+        };
+
+        xhr.ontimeout = () => {
+            reject(new Error('Upload timed out. Please retry.'));
+        };
+
+        xhr.onabort = () => {
+            reject(new Error('Upload was aborted.'));
         };
 
         xhr.send(formData);

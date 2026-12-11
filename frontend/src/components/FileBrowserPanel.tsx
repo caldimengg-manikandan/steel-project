@@ -642,7 +642,10 @@ export default function FileBrowserPanel({ projectId, projectName, canUpload, se
                                         // @ts-ignore — webkitdirectory is non-standard but widely supported
                                         webkitdirectory=""
                                         multiple
-                                        onChange={(e) => handleInitiateUpload(e.target.files, 'folder')}
+                                        onChange={(e) => {
+                                            handleInitiateUpload(e.target.files, 'folder');
+                                            e.target.value = '';
+                                        }}
                                     />
                                     <button 
                                         className="btn btn-primary" 
