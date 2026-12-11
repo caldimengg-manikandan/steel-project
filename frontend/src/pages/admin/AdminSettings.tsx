@@ -210,13 +210,13 @@ export default function AdminSettings() {
         try {
             const formData = new FormData();
             formData.append('logo', logoFile);
-            
+
             const res = await fetch(`${BASE}/settings/logo`, {
                 method: 'POST',
                 body: formData,
                 credentials: 'include'
             });
-            
+
             if (res.ok) {
                 showMessage('Success', 'Logo updated successfully!', 'success');
                 setLogoFile(null);
@@ -425,7 +425,7 @@ export default function AdminSettings() {
                                     credentials: 'include',
                                     body: JSON.stringify(emailForm)
                                 });
-                
+
                                 if (res.ok) {
                                     showMessage('Saved', 'Email settings saved successfully.', 'success');
                                     refreshSettings();
@@ -484,17 +484,17 @@ export default function AdminSettings() {
                             <>
                                 <Card title="System Reports">
                                     <SettingRow title="Weekly Summary Progress" desc="Automatically compile and email the consolidated Project Status Excel sheet to Project Managers.">
-                                        <Toggle 
-                                            enabled={settings.weeklyProgresss} 
-                                            onChange={(v) => handleSettingChange('weeklyProgresss', v)} 
+                                        <Toggle
+                                            enabled={settings.weeklyProgresss}
+                                            onChange={(v) => handleSettingChange('weeklyProgresss', v)}
                                         />
                                     </SettingRow>
                                     {settings.weeklyProgresss && (
                                         <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 16, padding: '16px 20px', background: 'var(--color-bg-page)', borderRadius: 8 }}>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                                                 <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-muted)' }}>Trigger Day</label>
-                                                <select 
-                                                    className="form-control" 
+                                                <select
+                                                    className="form-control"
                                                     style={{ width: 140 }}
                                                     value={settings.weeklyProgressDay ?? 4}
                                                     onChange={(e) => handleSettingChange('weeklyProgressDay', Number(e.target.value))}
@@ -510,9 +510,9 @@ export default function AdminSettings() {
                                             </div>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                                                 <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-muted)' }}>Trigger Time</label>
-                                                <input 
-                                                    type="time" 
-                                                    className="form-control" 
+                                                <input
+                                                    type="time"
+                                                    className="form-control"
                                                     style={{ width: 120 }}
                                                     value={settings.weeklyProgressTime || '11:45'}
                                                     onChange={(e) => handleSettingChange('weeklyProgressTime', e.target.value)}
@@ -558,8 +558,8 @@ export default function AdminSettings() {
                     {activeTab === 'ui' && (
                         <Card title="Regional & Appearance">
                             <SettingRow title="System Timezone" desc="Set the default timezone for logs and deadlines">
-                                <select 
-                                    className="form-control" 
+                                <select
+                                    className="form-control"
                                     style={{ width: 220 }}
                                     value={settings.timezone}
                                     onChange={(e) => handleSettingChange('timezone', e.target.value)}
@@ -571,8 +571,8 @@ export default function AdminSettings() {
                                 </select>
                             </SettingRow>
                             <SettingRow title="Date Format" desc="Preferred display for dates system-wide">
-                                <select 
-                                    className="form-control" 
+                                <select
+                                    className="form-control"
                                     style={{ width: 220 }}
                                     value={settings.dateFormat}
                                     onChange={(e) => handleSettingChange('dateFormat', e.target.value)}
@@ -590,66 +590,66 @@ export default function AdminSettings() {
 
                     {activeTab === 'branding' && (
                         <Card title="Company Branding">
-                           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                               <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-                                    <div style={{ 
-                                        width: 100, height: 60, 
-                                        border: '2px dashed var(--color-border)', 
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+                                    <div style={{
+                                        width: 100, height: 60,
+                                        border: '2px dashed var(--color-border)',
                                         borderRadius: 8,
                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                                         overflow: 'hidden', background: 'var(--color-bg-page)'
                                     }}>
-                                         {settings.logoPath ? (
-                                             <img 
-                                                 src={settings.logoPath.startsWith('http') ? settings.logoPath : `${(import.meta.env.VITE_API_URL || '/steel/api').replace(/\/$/, '')}${settings.logoPath.replace(/^\/steel/, '').startsWith('/') ? '' : '/'}${settings.logoPath.replace(/^\/steel/, '')}`} 
-                                                 alt="Logo" 
-                                                 style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} 
-                                                 onError={(e) => {
-                                                     const target = e.target as HTMLImageElement;
-                                                     if (!target.dataset.retried) {
-                                                         target.dataset.retried = 'true';
-                                                         // Fallback to absolute relative if base logic fails
-                                                         target.src = settings.logoPath.startsWith('/') ? settings.logoPath : `/${settings.logoPath}`;
-                                                     }
-                                                 }}
-                                             />
-                                         ) : (
-                                             <span style={{ fontSize: 10, color: 'var(--color-text-muted)' }}>No Logo</span>
-                                         )}
+                                        {settings.logoPath ? (
+                                            <img
+                                                src={settings.logoPath.startsWith('http') ? settings.logoPath : `${(import.meta.env.VITE_API_URL || '/steel/api').replace(/\/$/, '')}${settings.logoPath.replace(/^\/steel/, '').startsWith('/') ? '' : '/'}${settings.logoPath.replace(/^\/steel/, '')}`}
+                                                alt="Logo"
+                                                style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                                                onError={(e) => {
+                                                    const target = e.target as HTMLImageElement;
+                                                    if (!target.dataset.retried) {
+                                                        target.dataset.retried = 'true';
+                                                        // Fallback to absolute relative if base logic fails
+                                                        target.src = settings.logoPath.startsWith('/') ? settings.logoPath : `/${settings.logoPath}`;
+                                                    }
+                                                }}
+                                            />
+                                        ) : (
+                                            <span style={{ fontSize: 10, color: 'var(--color-text-muted)' }}>No Logo</span>
+                                        )}
                                     </div>
                                     <div>
                                         <div style={{ fontSize: 14, fontWeight: 600 }}>System Logo</div>
                                         <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>This logo will appear in Transmittals and Drawing Logs.</div>
                                     </div>
-                               </div>
+                                </div>
 
-                               <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8 }}>
-                                   <input 
-                                        type="file" 
-                                        id="logo-upload" 
-                                        accept="image/*" 
-                                        style={{ display: 'none' }} 
+                                <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8 }}>
+                                    <input
+                                        type="file"
+                                        id="logo-upload"
+                                        accept="image/*"
+                                        style={{ display: 'none' }}
                                         onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
-                                   />
-                                   <label htmlFor="logo-upload" className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                                       {logoFile ? 'Change File' : 'Select Logo'}
-                                   </label>
-                                   {logoFile && (
-                                       <>
-                                           <div style={{ fontSize: 12, color: 'var(--color-primary)', fontWeight: 500 }}>
-                                               {logoFile.name}
-                                           </div>
-                                           <button 
-                                                className="btn btn-primary btn-sm" 
+                                    />
+                                    <label htmlFor="logo-upload" className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                                        {logoFile ? 'Change File' : 'Select Logo'}
+                                    </label>
+                                    {logoFile && (
+                                        <>
+                                            <div style={{ fontSize: 12, color: 'var(--color-primary)', fontWeight: 500 }}>
+                                                {logoFile.name}
+                                            </div>
+                                            <button
+                                                className="btn btn-primary btn-sm"
                                                 disabled={uploadingLogo}
                                                 onClick={handleLogoUpload}
-                                           >
-                                               {uploadingLogo ? 'Uploading...' : 'Upload & Save'}
-                                           </button>
-                                       </>
-                                   )}
-                               </div>
-                           </div>
+                                            >
+                                                {uploadingLogo ? 'Uploading...' : 'Upload & Save'}
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
                         </Card>
                     )}
 
@@ -676,8 +676,8 @@ export default function AdminSettings() {
                                         <button type="button" onClick={() => setShowPw(p => ({ ...p, current: !p.current }))}
                                             style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: 4, display: 'flex' }}>
                                             {showPw.current
-                                                ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                                                : <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>}
+                                                ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                                                : <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>}
                                         </button>
                                     </div>
                                 </div>
@@ -696,8 +696,8 @@ export default function AdminSettings() {
                                         <button type="button" onClick={() => setShowPw(p => ({ ...p, newPw: !p.newPw }))}
                                             style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: 4, display: 'flex' }}>
                                             {showPw.newPw
-                                                ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                                                : <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>}
+                                                ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                                                : <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>}
                                         </button>
                                     </div>
                                 </div>
@@ -716,8 +716,8 @@ export default function AdminSettings() {
                                         <button type="button" onClick={() => setShowPw(p => ({ ...p, confirm: !p.confirm }))}
                                             style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: 4, display: 'flex' }}>
                                             {showPw.confirm
-                                                ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                                                : <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>}
+                                                ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                                                : <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>}
                                         </button>
                                     </div>
                                     {pwForm.confirmPassword && pwForm.newPassword !== pwForm.confirmPassword && (
@@ -740,7 +740,7 @@ export default function AdminSettings() {
                                                 credentials: 'include',
                                                 body: JSON.stringify({ currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword })
                                             });
-                            
+
                                             const data = await res.json();
                                             if (res.ok) {
                                                 showMessage('Success', 'Password updated successfully! Use it next time you log in.', 'success');
@@ -765,55 +765,55 @@ export default function AdminSettings() {
                         <Card title="System Activity & Login Audit" action={
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                                 <div style={{ display: 'flex', background: 'var(--color-bg-page)', borderRadius: 20, padding: 3, border: '1px solid var(--color-border-light)' }}>
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={() => setLogCategory('all')}
-                                        style={{ 
-                                            background: logCategory === 'all' ? 'var(--color-primary)' : 'transparent', 
+                                        style={{
+                                            background: logCategory === 'all' ? 'var(--color-primary)' : 'transparent',
                                             color: logCategory === 'all' ? '#fff' : 'var(--color-text-muted)',
                                             border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
                                         }}
                                     >
                                         All ({logs.length})
                                     </button>
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={() => setLogCategory('auth')}
-                                        style={{ 
-                                            background: logCategory === 'auth' ? 'var(--color-primary)' : 'transparent', 
+                                        style={{
+                                            background: logCategory === 'auth' ? 'var(--color-primary)' : 'transparent',
                                             color: logCategory === 'auth' ? '#fff' : 'var(--color-text-muted)',
                                             border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
                                         }}
                                     >
                                         Logins & Auth ({logs.filter(l => (l.module || '').toLowerCase() === 'auth' || (l.event || '').toLowerCase().includes('log')).length})
                                     </button>
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={() => setLogCategory('config')}
-                                        style={{ 
-                                            background: logCategory === 'config' ? 'var(--color-primary)' : 'transparent', 
+                                        style={{
+                                            background: logCategory === 'config' ? 'var(--color-primary)' : 'transparent',
                                             color: logCategory === 'config' ? '#fff' : 'var(--color-text-muted)',
                                             border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
                                         }}
                                     >
                                         Settings & Config ({logs.filter(l => (l.module || '').toLowerCase() === 'config').length})
                                     </button>
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={() => setLogCategory('projects')}
-                                        style={{ 
-                                            background: logCategory === 'projects' ? 'var(--color-primary)' : 'transparent', 
+                                        style={{
+                                            background: logCategory === 'projects' ? 'var(--color-primary)' : 'transparent',
                                             color: logCategory === 'projects' ? '#fff' : 'var(--color-text-muted)',
                                             border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
                                         }}
                                     >
                                         Projects ({logs.filter(l => (l.module || '').toLowerCase() === 'projects').length})
                                     </button>
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={() => setLogCategory('modules')}
-                                        style={{ 
-                                            background: logCategory === 'modules' ? 'var(--color-primary)' : 'transparent', 
+                                        style={{
+                                            background: logCategory === 'modules' ? 'var(--color-primary)' : 'transparent',
                                             color: logCategory === 'modules' ? '#fff' : 'var(--color-text-muted)',
                                             border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
                                         }}
@@ -823,10 +823,10 @@ export default function AdminSettings() {
                                 </div>
                                 <div className="search-input-wrapper" style={{ width: 180, background: 'var(--color-bg-page)', border: '1px solid var(--color-border-light)', borderRadius: 20, display: 'flex', alignItems: 'center', padding: '0 12px' }}>
                                     <span style={{ opacity: 0.5, flexShrink: 0, display: 'inline-flex', alignItems: 'center' }}><IconSearch /></span>
-                                    <input 
-                                        type="text" 
-                                        className="form-control" 
-                                        placeholder="Search logs..." 
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="Search logs..."
                                         style={{ border: 'none', background: 'transparent', height: 32, fontSize: 13 }}
                                         value={logSearch}
                                         onChange={(e) => setLogSearch(e.target.value)}
@@ -872,8 +872,8 @@ export default function AdminSettings() {
                                             if (!logSearch.trim()) return true;
                                             const term = logSearch.toLowerCase();
                                             return (
-                                                (l.user && l.user.toLowerCase().includes(term)) || 
-                                                (l.module && l.module.toLowerCase().includes(term)) || 
+                                                (l.user && l.user.toLowerCase().includes(term)) ||
+                                                (l.module && l.module.toLowerCase().includes(term)) ||
                                                 (l.event && l.event.toLowerCase().includes(term))
                                             );
                                         }).map((l, i) => {
@@ -884,18 +884,18 @@ export default function AdminSettings() {
                                             return (
                                                 <tr key={i}>
                                                     <td className="font-mono" style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                                                        {new Date(l.timestamp).toLocaleString()}
+                                                        {new Date(l.timestamp).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                                                     </td>
                                                     <td>
                                                         <span style={{ fontWeight: 600 }}>{l.user}</span>
                                                     </td>
                                                     <td>
-                                                        <span style={{ 
+                                                        <span style={{
                                                             display: 'inline-flex',
                                                             alignItems: 'center',
-                                                            fontSize: 11, 
-                                                            fontWeight: 600, 
-                                                            padding: '2px 8px', 
+                                                            fontSize: 11,
+                                                            fontWeight: 600,
+                                                            padding: '2px 8px',
                                                             borderRadius: 12,
                                                             background: isAuth ? (isLogout ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.12)') : 'rgba(99, 102, 241, 0.12)',
                                                             color: isAuth ? (isLogout ? '#ef4444' : '#10b981') : '#6366f1'
@@ -928,7 +928,7 @@ export default function AdminSettings() {
                                 <label className="form-label required">Role Name</label>
                                 <input type="text" className="form-control" placeholder="e.g. Quality Inspector" />
                             </div>
-                            
+
                             <div style={{ marginTop: 20 }}>
                                 <label className="form-label">Permission Matrix</label>
                                 <table style={{ marginTop: 8 }}>

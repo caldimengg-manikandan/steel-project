@@ -62,6 +62,27 @@ const conversationSchema = new mongoose.Schema(
             of: Number,
             default: {},
         },
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null,
+        },
+        isDeletedGroup: {
+            type: Boolean,
+            default: false,
+        },
+        deletedGroupBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null,
+        },
+        deletedGroupAt: {
+            type: Date,
+            default: null,
+        },
+        hiddenFor: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+            }
+        ],
     },
     {
         timestamps: true,

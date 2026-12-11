@@ -144,7 +144,7 @@ export default function DrawingLogPanel({ projectId }: DrawingLogPanelProps) {
                             if (d.currentRevision) {
                                 const norm = normalizeRev(d.currentRevision);
                                 if (!revMap[norm]) {
-                                    revMap[norm] = d.lastUpdated ? new Date(d.lastUpdated).toLocaleDateString() : '✓';
+                                    revMap[norm] = d.lastUpdated ? new Date(d.lastUpdated).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) : '✓';
                                 }
                             }
 

@@ -86,7 +86,7 @@ export default function NotificationsPage() {
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text-primary)' }}>{n.title}</div>
                                             <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                                                {new Date(n.createdAt).toLocaleString()}
+                                                {new Date(n.createdAt).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                             </div>
                                         </div>
                                         <div style={{ fontSize: 14, color: 'var(--color-text-secondary)', marginTop: 4, lineHeight: 1.5 }}>

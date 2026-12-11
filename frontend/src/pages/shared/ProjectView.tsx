@@ -17,6 +17,7 @@ import { listTransmittals } from '../../services/transmittalApi';
 import RfiExtractionPanel from '../../components/RfiPanel';
 import FileBrowserPanel from '../../components/FileBrowserPanel';
 import HistoricalTransmittalModal from '../../components/HistoricalTransmittalModal';
+import DateInput from '../../components/DateInput';
 
 /**
  * Re-balances % of Total Work among SOW items.
@@ -83,6 +84,7 @@ export default function ProjectView() {
     }, [id]);
 
     const [project, setProject] = useState<Project | null>(null);
+    const [projectExtractions, setProjectExtractions] = useState<any[]>([]);
     const [seqRemarksEdits, setSeqRemarksEdits] = useState<Record<string, string>>({});
     const [allRevisions, setAllRevisions] = useState<any[]>([]); // Populated from Extractions
     const [loading, setLoading] = useState(true);
@@ -411,6 +413,7 @@ export default function ProjectView() {
             ]);
 
             setProject(projData.project);
+            setProjectExtractions(extData.extractions || []);
 
             // Step 1: Pre-scan to group all revisions per drawing to determine "Only Fab" status
             const drawingMarksMap: Record<string, Set<string>> = {};
@@ -686,14 +689,14 @@ export default function ProjectView() {
         return formatted.charAt(0).toUpperCase() + formatted.slice(1);
     };
 
-    /** Format any ISO/UTC date string to IST (Asia/Kolkata) */
+    /** Format any ISO/UTC date string to MM/DD/YYYY in IST (Asia/Kolkata) */
     function toIST(raw: string) {
         if (!raw) return '-';
         try {
-            return new Date(raw).toLocaleString('en-IN', {
+            return new Date(raw).toLocaleString('en-US', {
                 timeZone: 'Asia/Kolkata',
+                month: '2-digit',
                 day: '2-digit',
-                month: 'short',
                 year: 'numeric',
                 hour: '2-digit',
                 minute: '2-digit',
@@ -704,21 +707,21 @@ export default function ProjectView() {
         }
     }
 
-    /** Format creation date or ISO string to friendly display without timezone offset errors */
+    /** Format creation date or ISO string to MM/DD/YYYY without timezone offset errors */
     function formatCreationDate(creationDate?: string, rawFallback?: string) {
         if (creationDate) {
             if (/^\d{4}-\d{2}-\d{2}$/.test(creationDate)) {
                 const [y, m, d] = creationDate.split('-').map(Number);
-                return new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+                return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+                    month: '2-digit',
                     day: '2-digit',
-                    month: 'short',
                     year: 'numeric',
                 });
             }
             try {
-                return new Date(creationDate).toLocaleDateString('en-IN', {
+                return new Date(creationDate).toLocaleDateString('en-US', {
+                    month: '2-digit',
                     day: '2-digit',
-                    month: 'short',
                     year: 'numeric',
                 });
             } catch {
@@ -1767,6 +1770,7 @@ export default function ProjectView() {
                                                 const isDone = seq.status === 'Completed';
                                                 const isHold = seq.status === 'Hold' || seq.status === 'On Hold' || seq.parentStatus === 'Hold' || seq.parentStatus === 'On Hold' || seq.sowStatus === 'Hold' || seq.sowStatus === 'On Hold';
                                                 const canEditSequences = (isAdmin || project.myPermission === 'editor' || project.myPermission === 'admin') && !isHold;
+                                                const hasAtLeastOneDate = Boolean(seq.approvalDate || seq.bfaDate || seq.fabricationDate);
 
                                                 // Split display into SOW and Sequence columns cleanly
                                                 let sowLabel = '—';
@@ -1781,6 +1785,22 @@ export default function ProjectView() {
                                                         sowLabel = match[2].trim();
                                                     }
                                                 }
+
+                                                // Delayed Task check: a date is past today, not completed/on-hold, and no drawings uploaded for this SOW/seq
+                                                const todayStr = new Date().toISOString().split('T')[0];
+                                                const rowDateStrings = [seq.approvalDate, seq.bfaDate, seq.fabricationDate]
+                                                    .filter(Boolean)
+                                                    .map(d => String(d).split('T')[0]);
+                                                const hasExceededDate = rowDateStrings.some(dStr => dStr < todayStr);
+                                                const normSeq = (v: string) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                                                const rowKeys = [seq.name, sowLabel !== '—' ? sowLabel : '', seqLabel !== '—' ? seqLabel : '']
+                                                    .map(normSeq)
+                                                    .filter(Boolean);
+                                                const hasDrawingsForRow = projectExtractions.some(ex => {
+                                                    const exSeqs = Array.isArray(ex.sequences) ? ex.sequences : [];
+                                                    return exSeqs.some((es: string) => rowKeys.includes(normSeq(es)));
+                                                });
+                                                const isDelayedTask = !isDone && !isHold && hasExceededDate && !hasDrawingsForRow;
 
                                                 const handleUpdateSequence = async (updates: Partial<typeof seq>) => {
                                                     if (!id || !project) return;
@@ -1885,38 +1905,44 @@ export default function ProjectView() {
                                                                         ⏸ On Hold
                                                                     </span>
                                                                 )}
+                                                                {isDelayedTask && (
+                                                                    <span style={{
+                                                                        fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
+                                                                        background: '#fee2e2', color: '#b91c1c', border: '1px solid #f87171',
+                                                                        textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0
+                                                                    }}>
+                                                                        ⚠ Delayed Task
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </td>
                                                         <td style={{ padding: '10px 12px', fontWeight: 600, fontSize: 13, color: seqLabel === '—' ? 'var(--color-text-muted)' : 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
                                                             {seqLabel}
                                                         </td>
                                                         <td style={{ padding: '10px 10px', textAlign: 'center' }}>
-                                                            <input
-                                                                type="date"
+                                                            <DateInput
                                                                 className="form-control form-control-sm"
-                                                                style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                style={{ width: 132, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
                                                                 value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                                onChange={(e) => handleUpdateSequence({ approvalDate: e.target.value || null })}
+                                                                onChange={(val) => handleUpdateSequence({ approvalDate: val || null })}
                                                                 disabled={isHold || !canEditSequences}
                                                             />
                                                         </td>
                                                         <td style={{ padding: '10px 10px', textAlign: 'center' }}>
-                                                            <input
-                                                                type="date"
+                                                            <DateInput
                                                                 className="form-control form-control-sm"
-                                                                style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                style={{ width: 132, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
                                                                 value={seq.bfaDate ? String(seq.bfaDate).split('T')[0] : ''}
-                                                                onChange={(e) => handleUpdateSequence({ bfaDate: e.target.value || null })}
+                                                                onChange={(val) => handleUpdateSequence({ bfaDate: val || null })}
                                                                 disabled={isHold || !canEditSequences}
                                                             />
                                                         </td>
                                                         <td style={{ padding: '10px 10px', textAlign: 'center' }}>
-                                                            <input
-                                                                type="date"
+                                                            <DateInput
                                                                 className="form-control form-control-sm"
-                                                                style={{ width: 128, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
+                                                                style={{ width: 132, margin: '0 auto', height: 30, fontSize: 12, cursor: (isHold || !canEditSequences) ? 'not-allowed' : undefined }}
                                                                 value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                                onChange={(e) => handleUpdateSequence({ fabricationDate: e.target.value || null })}
+                                                                onChange={(val) => handleUpdateSequence({ fabricationDate: val || null })}
                                                                 disabled={isHold || !canEditSequences}
                                                             />
                                                         </td>
@@ -1956,40 +1982,44 @@ export default function ProjectView() {
                                                             })()}
                                                         </td>
                                                         <td style={{ padding: '10px 14px', textAlign: 'center' }}>
-                                                            <div style={{
-                                                                display: 'inline-flex',
-                                                                background: 'var(--color-bg-page)',
-                                                                border: '1px solid var(--color-border)',
-                                                                borderRadius: 99,
-                                                                padding: 3,
-                                                                gap: 2,
-                                                            }}>
+                                                            <div
+                                                                title={!hasAtLeastOneDate ? 'Set at least one date (Approval, BFA, or Fabrication) before changing status' : undefined}
+                                                                style={{
+                                                                    display: 'inline-flex',
+                                                                    background: 'var(--color-bg-page)',
+                                                                    border: '1px solid var(--color-border)',
+                                                                    borderRadius: 99,
+                                                                    padding: 3,
+                                                                    gap: 2,
+                                                                    opacity: !hasAtLeastOneDate ? 0.55 : 1,
+                                                                }}
+                                                            >
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleUpdateSequence({ status: 'Not Completed' })}
-                                                                    disabled={isHold || !canEditSequences}
+                                                                    disabled={isHold || !canEditSequences || !hasAtLeastOneDate}
                                                                     style={{
                                                                         padding: '3px 10px', borderRadius: 99, fontSize: 10, fontWeight: 700, border: 'none',
-                                                                        cursor: (isHold || !canEditSequences) ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
+                                                                        cursor: (isHold || !canEditSequences || !hasAtLeastOneDate) ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
                                                                         background: !isDone ? 'var(--color-danger-mid)' : 'transparent',
                                                                         color: !isDone ? 'white' : 'var(--color-text-muted)',
                                                                         boxShadow: !isDone ? '0 1px 4px rgba(220,38,38,0.3)' : 'none',
-                                                                        letterSpacing: 0.2, opacity: (isHold || !canEditSequences) ? 0.5 : 1,
+                                                                        letterSpacing: 0.2, opacity: (isHold || !canEditSequences || !hasAtLeastOneDate) ? 0.5 : 1,
                                                                     }}
                                                                 >
                                                                     Pending
                                                                 </button>
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => handleUpdateSequence({ status: 'Completed', fabricationDate: seq.fabricationDate || new Date().toISOString(), approvalDate: seq.approvalDate || new Date().toISOString() })}
-                                                                    disabled={isHold || !canEditSequences}
+                                                                    onClick={() => handleUpdateSequence({ status: 'Completed' })}
+                                                                    disabled={isHold || !canEditSequences || !hasAtLeastOneDate}
                                                                     style={{
                                                                         padding: '3px 10px', borderRadius: 99, fontSize: 10, fontWeight: 700, border: 'none',
-                                                                        cursor: (isHold || !canEditSequences) ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
+                                                                        cursor: (isHold || !canEditSequences || !hasAtLeastOneDate) ? 'not-allowed' : 'pointer', transition: 'all 0.15s',
                                                                         background: isDone ? 'var(--color-success-mid)' : 'transparent',
                                                                         color: isDone ? 'white' : 'var(--color-text-muted)',
                                                                         boxShadow: isDone ? '0 1px 4px rgba(22,163,74,0.3)' : 'none',
-                                                                        letterSpacing: 0.2, opacity: (isHold || !canEditSequences) ? 0.5 : 1,
+                                                                        letterSpacing: 0.2, opacity: (isHold || !canEditSequences || !hasAtLeastOneDate) ? 0.5 : 1,
                                                                     }}
                                                                 >
                                                                     ✓ Done

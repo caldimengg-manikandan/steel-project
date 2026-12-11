@@ -49,6 +49,9 @@ export interface Conversation {
     lastMessagePreview?: string;
     lastMessageAt: string;
     unreadCount: number;
+    createdBy?: string;
+    isDeletedGroup?: boolean;
+    deletedGroupAt?: string;
     createdAt: string;
     updatedAt: string;
 }

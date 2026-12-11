@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { adminListProjects } from '../../services/projectApi';
+import { useAuth } from '../../context/AuthContext';
+import { isFullAccessUser } from '../../types';
+import { adminListProjects, userListProjects } from '../../services/projectApi';
 import RfiReportPanel from '../../components/RfiReportPanel';
 import { IconSearch, IconFolder, IconBack } from '../../components/Icons';
 import { getRfiReportDownloadUrl } from '../../services/rfiReportApi';
@@ -9,10 +11,13 @@ export default function AdminRfiReport() {
     // mode is read directly from the URL: /admin/rfi-report/:projectId/view OR /admin/rfi-report/:projectId/edit
     const { projectId: urlProjectId } = useParams<{ projectId: string }>();
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const isFullAccess = isFullAccessUser(user?.role);
 
-    // Determine mode from the URL path itself
+    // Determine mode and base path from the URL path itself
     const currentPath = window.location.pathname;
-    const urlMode: 'view' | 'edit' = currentPath.endsWith('/edit') ? 'edit' : 'view';
+    const basePath = currentPath.startsWith('/dashboard') ? '/dashboard/rfi-report' : '/admin/rfi-report';
+    const rawUrlMode: 'view' | 'edit' = currentPath.endsWith('/edit') ? 'edit' : 'view';
 
     const [projects, setProjects] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -21,7 +26,7 @@ export default function AdminRfiReport() {
     useEffect(() => {
         const fetchProjects = async () => {
             try {
-                const res = await adminListProjects();
+                const res = isFullAccess ? await adminListProjects() : await userListProjects();
                 setProjects(res.projects || []);
             } catch (err) {
                 console.error('Failed to load projects', err);
@@ -30,9 +35,16 @@ export default function AdminRfiReport() {
             }
         };
         fetchProjects();
-    }, []);
+    }, [isFullAccess]);
 
     const selectedProject = projects.find(p => (p._id || p.id) === urlProjectId);
+    const canEditProject = (p: any) => {
+        if (isFullAccess) return true;
+        if (p?.myPermission === 'editor' || p?.myPermission === 'admin') return true;
+        const assign = (p?.assignments || []).find((a: any) => String(a.userId) === String(user?.id));
+        return assign?.permission === 'editor' || assign?.permission === 'admin';
+    };
+    const urlMode: 'view' | 'edit' = rawUrlMode === 'edit' && selectedProject && canEditProject(selectedProject) ? 'edit' : 'view';
 
     const filteredProjects = projects.filter(p =>
         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -40,11 +52,11 @@ export default function AdminRfiReport() {
     );
 
     const handleSelectProject = (projectId: string, mode: 'view' | 'edit') => {
-        navigate(`/admin/rfi-report/${projectId}/${mode}`);
+        navigate(`${basePath}/${projectId}/${mode}`);
     };
 
     const handleBack = () => {
-        navigate('/admin/rfi-report');
+        navigate(basePath);
     };
 
     return (
@@ -133,7 +145,7 @@ export default function AdminRfiReport() {
                                             <strong>Client:</strong> {project.clientName || 'N/A'}
                                         </div>
                                         <div style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-                                            <strong>Updated:</strong> {new Date(project.updatedAt).toLocaleDateString()}
+                                            <strong>Updated:</strong> {new Date(project.updatedAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}
                                         </div>
                                     </div>
                                 </div>
@@ -146,13 +158,15 @@ export default function AdminRfiReport() {
                                     >
                                         View
                                     </button>
-                                    <button
-                                        className="btn btn-primary-light btn-sm"
-                                        onClick={() => handleSelectProject(project._id || project.id, 'edit')}
-                                        style={{ flex: 1, justifyContent: 'center' }}
-                                    >
-                                        Edit
-                                    </button>
+                                    {canEditProject(project) && (
+                                        <button
+                                            className="btn btn-primary-light btn-sm"
+                                            onClick={() => handleSelectProject(project._id || project.id, 'edit')}
+                                            style={{ flex: 1, justifyContent: 'center' }}
+                                        >
+                                            Edit
+                                        </button>
+                                    )}
                                     <button
                                         className="btn btn-primary btn-sm"
                                         onClick={() => window.open(getRfiReportDownloadUrl(project._id || project.id, 'latest'), '_blank')}

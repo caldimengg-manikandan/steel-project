@@ -98,17 +98,17 @@ async function createProject(req, res) {
     }
     finalSequences = finalSequences.map(seq => ({
         ...seq,
-        approvalDate: seq.approvalDate || today
+        approvalDate: seq.approvalDate || null
     }));
 
     const processedScopeOfWork = (scopeOfWork || []).map(sow => ({
         ...sow,
-        approvalDate: sow.approvalDate ? new Date(sow.approvalDate) : today,
+        approvalDate: sow.approvalDate ? new Date(sow.approvalDate) : null,
         fabricationDate: sow.fabricationDate ? new Date(sow.fabricationDate) : null,
         deadline: sow.deadline ? new Date(sow.deadline) : null,
         sequences: Array.isArray(sow.sequences) ? sow.sequences.map(seq => ({
             ...seq,
-            approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : today,
+            approvalDate: seq.approvalDate ? new Date(seq.approvalDate) : null,
             fabricationDate: seq.fabricationDate ? new Date(seq.fabricationDate) : null
         })) : []
     }));

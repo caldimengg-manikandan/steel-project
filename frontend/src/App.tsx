@@ -88,6 +88,14 @@ export default function App() {
                 <Route path="projects" element={<UserProjects />} />
                 <Route path="rfi" element={<UserRfi />} />
                 <Route path="cdrfi" element={<UserCdrfi />} />
+                <Route path="drawing-log" element={<AdminDrawingLog />} />
+                <Route path="drawing-log/:projectId/:mode" element={<AdminDrawingLog />} />
+                <Route path="weekly-progress" element={<AdminWeeklyProgress />} />
+                <Route path="weekly-progress/:projectId/view" element={<AdminWeeklyProgress />} />
+                <Route path="weekly-progress/:projectId/edit" element={<AdminWeeklyProgress />} />
+                <Route path="rfi-report" element={<AdminRfiReport />} />
+                <Route path="rfi-report/:projectId/view" element={<AdminRfiReport />} />
+                <Route path="rfi-report/:projectId/edit" element={<AdminRfiReport />} />
                 <Route path="settings" element={<UserSettings />} />
                 <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="projects/:id" element={<ProjectView />} />

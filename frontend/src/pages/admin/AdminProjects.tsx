@@ -10,6 +10,7 @@ import { IconPlus, IconEdit, IconTrash, IconOpen, IconClose } from '../../compon
 import { formatDate, getProjectAppCreationDate } from '../../utils/dateUtils';
 import type { Project, ProjectStatus, Client, ClientContact, User } from '../../types';
 import HistoricalTransmittalModal from '../../components/HistoricalTransmittalModal';
+import DateInput from '../../components/DateInput';
 
 const STATUS_OPTIONS: ProjectStatus[] = ['in_progress', 'on_hold', 'completed', 'archived'];
 const STATUS_LABEL: Record<ProjectStatus, string> = {
@@ -1407,12 +1408,11 @@ export default function AdminProjects() {
                                     <p style={{ fontSize: 12, color: '#0284c7', marginBottom: 8, marginTop: 2 }}>
                                         Since this is a {form.year} project, enter the date of project creation.
                                     </p>
-                                    <input
+                                    <DateInput
                                         className="form-control"
-                                        type="date"
                                         required
                                         value={form.creationDate || ''}
-                                        onChange={(e) => setForm({ ...form, creationDate: e.target.value })}
+                                        onChange={(val) => setForm({ ...form, creationDate: val })}
                                     />
                                 </div>
                             )}
@@ -1692,26 +1692,24 @@ export default function AdminProjects() {
                                                                         </div>
                                                                         <div style={{ flex: 1 }}>
                                                                             <label className="form-label" style={{ fontSize: 10 }}>Approval Date</label>
-                                                                            <input
+                                                                            <DateInput
                                                                                 className="form-control form-control-sm"
-                                                                                type="date"
                                                                                 value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                                                onChange={(e) => {
+                                                                                onChange={(val) => {
                                                                                     const newSow = [...(form.scopeOfWork || [])];
-                                                                                    newSow[idx].sequences[seqIdx].approvalDate = e.target.value;
+                                                                                    newSow[idx].sequences[seqIdx].approvalDate = val;
                                                                                     setForm({ ...form, scopeOfWork: newSow });
                                                                                 }}
                                                                             />
                                                                         </div>
                                                                         <div style={{ flex: 1 }}>
                                                                             <label className="form-label" style={{ fontSize: 10 }}>Fab Date</label>
-                                                                            <input
+                                                                            <DateInput
                                                                                 className="form-control form-control-sm"
-                                                                                type="date"
                                                                                 value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                                                onChange={(e) => {
+                                                                                onChange={(val) => {
                                                                                     const newSow = [...(form.scopeOfWork || [])];
-                                                                                    newSow[idx].sequences[seqIdx].fabricationDate = e.target.value;
+                                                                                    newSow[idx].sequences[seqIdx].fabricationDate = val;
                                                                                     setForm({ ...form, scopeOfWork: newSow });
                                                                                 }}
                                                                             />
@@ -2221,31 +2219,25 @@ export default function AdminProjects() {
                                                                                               />
                                                                                           </td>
                                                                                           <td style={{ padding: '4px 10px' }}>
-                                                                                              <input
+                                                                                              <DateInput
                                                                                                   className="form-control form-control-sm"
-                                                                                                  type="date"
-                                                                                                  style={{ height: 26, fontSize: 11, background: 'transparent', border: '1px solid transparent' }}
-                                                                                                  onFocus={(e) => e.target.style.border = '1px solid #cbd5e1'}
-                                                                                                  onBlur={(e) => e.target.style.border = '1px solid transparent'}
+                                                                                                  style={{ height: 26, fontSize: 11, minWidth: 118 }}
                                                                                                   value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                                                                  onChange={(e) => {
+                                                                                                  onChange={(val) => {
                                                                                                       const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                                                      newSow[idx].sequences![seqIdx].approvalDate = e.target.value;
+                                                                                                      newSow[idx].sequences![seqIdx].approvalDate = val;
                                                                                                       setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                                                   }}
                                                                                               />
                                                                                           </td>
                                                                                           <td style={{ padding: '4px 10px' }}>
-                                                                                              <input
+                                                                                              <DateInput
                                                                                                   className="form-control form-control-sm"
-                                                                                                  type="date"
-                                                                                                  style={{ height: 26, fontSize: 11, background: 'transparent', border: '1px solid transparent' }}
-                                                                                                  onFocus={(e) => e.target.style.border = '1px solid #cbd5e1'}
-                                                                                                  onBlur={(e) => e.target.style.border = '1px solid transparent'}
+                                                                                                  style={{ height: 26, fontSize: 11, minWidth: 118 }}
                                                                                                   value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                                                                  onChange={(e) => {
+                                                                                                  onChange={(val) => {
                                                                                                       const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                                                      newSow[idx].sequences![seqIdx].fabricationDate = e.target.value;
+                                                                                                      newSow[idx].sequences![seqIdx].fabricationDate = val;
                                                                                                       setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                                                   }}
                                                                                               />
@@ -2467,31 +2459,25 @@ export default function AdminProjects() {
                                                                                               />
                                                                                           </td>
                                                                                           <td style={{ padding: '4px 10px' }}>
-                                                                                              <input
+                                                                                              <DateInput
                                                                                                   className="form-control form-control-sm"
-                                                                                                  type="date"
-                                                                                                  style={{ height: 26, fontSize: 11, background: 'transparent', border: '1px solid transparent' }}
-                                                                                                  onFocus={(e) => e.target.style.border = '1px solid #cbd5e1'}
-                                                                                                  onBlur={(e) => e.target.style.border = '1px solid transparent'}
+                                                                                                  style={{ height: 26, fontSize: 11, minWidth: 118 }}
                                                                                                   value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                                                                  onChange={(e) => {
+                                                                                                  onChange={(val) => {
                                                                                                       const newSow = [...(editTarget.additionalScopeOfWork || [])];
-                                                                                                      newSow[idx].sequences![seqIdx].approvalDate = e.target.value;
+                                                                                                      newSow[idx].sequences![seqIdx].approvalDate = val;
                                                                                                       setEditTarget({ ...editTarget, additionalScopeOfWork: newSow });
                                                                                                   }}
                                                                                               />
                                                                                           </td>
                                                                                           <td style={{ padding: '4px 10px' }}>
-                                                                                              <input
+                                                                                              <DateInput
                                                                                                   className="form-control form-control-sm"
-                                                                                                  type="date"
-                                                                                                  style={{ height: 26, fontSize: 11, background: 'transparent', border: '1px solid transparent' }}
-                                                                                                  onFocus={(e) => e.target.style.border = '1px solid #cbd5e1'}
-                                                                                                  onBlur={(e) => e.target.style.border = '1px solid transparent'}
+                                                                                                  style={{ height: 26, fontSize: 11, minWidth: 118 }}
                                                                                                   value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                                                                  onChange={(e) => {
+                                                                                                  onChange={(val) => {
                                                                                                       const newSow = [...(editTarget.additionalScopeOfWork || [])];
-                                                                                                      newSow[idx].sequences![seqIdx].fabricationDate = e.target.value;
+                                                                                                      newSow[idx].sequences![seqIdx].fabricationDate = val;
                                                                                                       setEditTarget({ ...editTarget, additionalScopeOfWork: newSow });
                                                                                                   }}
                                                                                               />
@@ -2653,25 +2639,25 @@ export default function AdminProjects() {
                                                                         />
                                                                     </td>
                                                                     <td style={{ padding: '4px 10px' }}>
-                                                                        <input
+                                                                        <DateInput
                                                                             className="form-control form-control-sm"
-                                                                            type="date"
+                                                                            style={{ minWidth: 118 }}
                                                                             value={seq.approvalDate ? String(seq.approvalDate).split('T')[0] : ''}
-                                                                            onChange={(e) => {
+                                                                            onChange={(val) => {
                                                                                 const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                                newSow[sowIdx].sequences![seqIdx].approvalDate = e.target.value;
+                                                                                newSow[sowIdx].sequences![seqIdx].approvalDate = val;
                                                                                 setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                             }}
                                                                         />
                                                                     </td>
                                                                     <td style={{ padding: '4px 10px' }}>
-                                                                        <input
+                                                                        <DateInput
                                                                             className="form-control form-control-sm"
-                                                                            type="date"
+                                                                            style={{ minWidth: 118 }}
                                                                             value={seq.fabricationDate ? String(seq.fabricationDate).split('T')[0] : ''}
-                                                                            onChange={(e) => {
+                                                                            onChange={(val) => {
                                                                                 const newSow = [...(editTarget.scopeOfWork || [])];
-                                                                                newSow[sowIdx].sequences![seqIdx].fabricationDate = e.target.value;
+                                                                                newSow[sowIdx].sequences![seqIdx].fabricationDate = val;
                                                                                 setEditTarget({ ...editTarget, scopeOfWork: newSow });
                                                                             }}
                                                                         />

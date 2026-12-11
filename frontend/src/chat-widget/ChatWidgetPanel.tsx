@@ -7,14 +7,16 @@
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import type { Conversation, ChatMessage } from './chatTypes';
-import { fetchConversations } from './chatApi';
+import { fetchConversations, deleteConversation } from './chatApi';
 import { useChatSocket, requestNotificationPermission } from './useChatSocket';
 import { ConversationList } from './ConversationList';
 import { ConversationView } from './ConversationView';
 import { NewChatModal } from './NewChatModal';
+import { ChatDeleteModal } from './ChatDeleteModal';
 
 interface ChatWidgetPanelProps {
     currentUserId: string;
+    currentUserRole?: string;
     isOpen: boolean;
     onClose: () => void;
     onMinimize: () => void;
@@ -23,6 +25,7 @@ interface ChatWidgetPanelProps {
 
 export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     currentUserId,
+    currentUserRole,
     isOpen,
     onClose,
     onMinimize,
@@ -31,6 +34,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     const [view, setView] = useState<'list' | 'view' | 'new'>('list');
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
+    const [deleteTargetConv, setDeleteTargetConv] = useState<Conversation | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [deletedMessageEvent, setDeletedMessageEvent] = useState<{ conversationId: string; messageId: string } | null>(null);
     const [isMuted, setIsMuted] = useState(() => {
@@ -172,6 +176,68 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
         });
     }, [loadConversations]);
 
+    const handleGroupDeleted = useCallback((data: { conversationId: string; isDeletedGroup: boolean; deletedGroupAt?: string; lastMessagePreview?: string }) => {
+        setConversations(prev =>
+            prev.map(c =>
+                c._id === data.conversationId
+                    ? { ...c, isDeletedGroup: true, deletedGroupAt: data.deletedGroupAt, lastMessagePreview: data.lastMessagePreview || 'This group was deleted' }
+                    : c
+            )
+        );
+        setActiveConversation(prev =>
+            prev && prev._id === data.conversationId
+                ? { ...prev, isDeletedGroup: true, deletedGroupAt: data.deletedGroupAt, lastMessagePreview: data.lastMessagePreview || 'This group was deleted' }
+                : prev
+        );
+    }, []);
+
+    const handleParticipantsUpdated = useCallback((updatedConv: Conversation) => {
+        const stillParticipant = (updatedConv.participants || []).some(p => String(p) === String(currentUserId));
+        setConversations(prev => {
+            if (!stillParticipant) {
+                const filtered = prev.filter(c => c._id !== updatedConv._id);
+                calculateTotalUnread(filtered);
+                return filtered;
+            }
+            const exists = prev.some(c => c._id === updatedConv._id);
+            const next = exists
+                ? prev.map(c => (c._id === updatedConv._id ? { ...c, ...updatedConv } : c))
+                : [updatedConv, ...prev];
+            calculateTotalUnread(next);
+            return next;
+        });
+        setActiveConversation(prev => {
+            if (!prev || prev._id !== updatedConv._id) return prev;
+            if (!stillParticipant) {
+                setView('list');
+                return null;
+            }
+            return { ...prev, ...updatedConv };
+        });
+    }, [currentUserId, calculateTotalUnread]);
+
+    const handleConfirmDeleteConversation = async (conversationId: string, mode: 'chat' | 'group') => {
+        await deleteConversation(conversationId, mode);
+        if (mode === 'group') {
+            handleGroupDeleted({
+                conversationId,
+                isDeletedGroup: true,
+                deletedGroupAt: new Date().toISOString(),
+                lastMessagePreview: 'This group was deleted',
+            });
+        } else {
+            setConversations(prev => {
+                const filtered = prev.filter(c => c._id !== conversationId);
+                calculateTotalUnread(filtered);
+                return filtered;
+            });
+            if (activeConversation?._id === conversationId) {
+                setActiveConversation(null);
+                setView('list');
+            }
+        }
+    };
+
     // Socket Hook
     const { isConnected, onlineUsers, typingUsers, emitTyping, emitStopTyping } = useChatSocket(
         currentUserId,
@@ -182,7 +248,9 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
         handleConversationUpdated,
         handleConversationCreated,
         undefined,
-        handleMessageDeleted
+        handleMessageDeleted,
+        handleGroupDeleted,
+        handleParticipantsUpdated
     );
 
     const handleSelectConversation = (conv: Conversation) => {
@@ -313,6 +381,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
                         searchQuery={searchQuery}
                         onSelectConversation={handleSelectConversation}
                         onOpenNewChat={() => setView('new')}
+                        onRequestDeleteConversation={(conv) => setDeleteTargetConv(conv)}
                     />
                 )}
 
@@ -320,6 +389,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
                     <ConversationView
                         conversation={activeConversation}
                         currentUserId={currentUserId}
+                        currentUserRole={currentUserRole}
                         isOnline={
                             activeConversation.type === 'direct' &&
                             Boolean(
@@ -347,6 +417,8 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
                         onMessageDeleted={() => {
                             loadConversations();
                         }}
+                        onRequestDeleteConversation={(conv) => setDeleteTargetConv(conv)}
+                        onConversationUpdatedMeta={(updated) => handleParticipantsUpdated(updated)}
                     />
                 )}
 
@@ -360,6 +432,14 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
                     />
                 )}
             </div>
+
+            <ChatDeleteModal
+                conversation={deleteTargetConv}
+                currentUserId={currentUserId}
+                currentUserRole={currentUserRole}
+                onClose={() => setDeleteTargetConv(null)}
+                onConfirmDelete={handleConfirmDeleteConversation}
+            />
         </div>
     );
 };

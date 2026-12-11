@@ -9012,3 +9012,23 @@
     at async model.Query._findOne (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\query.js:2710:15)
     at async model.Query.exec (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\query.js:4627:63)
     at async userLogin (C:\steel-project(2)\steel-project\steel-project\backend\src\controllers\authController.js:97:22)
+2026-12-11T11:49:00.634Z: VersionError: No matching document found for id "6b1be29131917d6f74406738" version 0 modifiedPaths "createdBy, isDeletedGroup, deletedGroupBy, deletedGroupAt, hiddenFor"
+    at generateVersionError (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:566:10)
+    at model.save (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:624:28)
+    at exports.markAsRead (C:\steel-project(2)\steel-project\steel-project\backend\src\chat\controllers\chatController.js:381:28)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+2026-12-11T11:49:16.731Z: VersionError: No matching document found for id "6ad1a2f84529f01cf52b0c80" version 0 modifiedPaths "createdBy, isDeletedGroup, deletedGroupBy, deletedGroupAt, hiddenFor"
+    at generateVersionError (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:566:10)
+    at model.save (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:624:28)
+    at exports.markAsRead (C:\steel-project(2)\steel-project\steel-project\backend\src\chat\controllers\chatController.js:381:28)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+2026-12-11T11:49:16.746Z: VersionError: No matching document found for id "6ad1a2f84529f01cf52b0c80" version 0 modifiedPaths "createdBy, isDeletedGroup, deletedGroupBy, deletedGroupAt, hiddenFor"
+    at generateVersionError (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:566:10)
+    at model.save (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:624:28)
+    at exports.markAsRead (C:\steel-project(2)\steel-project\steel-project\backend\src\chat\controllers\chatController.js:381:28)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+2026-12-11T11:49:16.756Z: VersionError: No matching document found for id "6ad1a2f84529f01cf52b0c80" version 0 modifiedPaths "createdBy, isDeletedGroup, deletedGroupBy, deletedGroupAt, hiddenFor"
+    at generateVersionError (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:566:10)
+    at model.save (C:\steel-project(2)\steel-project\steel-project\backend\node_modules\mongoose\lib\model.js:624:28)
+    at exports.markAsRead (C:\steel-project(2)\steel-project\steel-project\backend\src\chat\controllers\chatController.js:381:28)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)

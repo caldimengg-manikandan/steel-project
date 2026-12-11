@@ -68,7 +68,17 @@ const userNav: NavItem[] = [
     { label: 'Dashboard', to: '/dashboard', icon: <IconDashboard /> },
     { label: 'My Projects', to: '/dashboard/projects', icon: <IconFolder /> },
     { label: 'RFI', to: '/dashboard/rfi', icon: <IconRfi /> },
-    { label: 'CDRFI', to: '/dashboard/cdrfi', icon: <IconCdrfi /> }
+    { label: 'CDRFI', to: '/dashboard/cdrfi', icon: <IconCdrfi /> },
+    {
+        label: 'Reports',
+        to: '/dashboard/drawing-log',
+        icon: <IconChart />,
+        subItems: [
+            { label: 'Drawing Log', to: '/dashboard/drawing-log' },
+            { label: 'Weekly Progress', to: '/dashboard/weekly-progress' },
+            { label: 'RFI Logs', to: '/dashboard/rfi-report' },
+        ]
+    }
 ];
 
 interface SidebarProps {
@@ -82,7 +92,14 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     const { settings } = useSettings();
     const isFullAccess = FULL_ACCESS_ROLES.includes(user?.role || '');
     const location = useLocation();
-    const [expandedMenu, setExpandedMenu] = useState<string | null>(location.pathname.includes('/admin/weekly-progress') || location.pathname.includes('/admin/error-log') ? 'Reports' : null);
+    const [expandedMenu, setExpandedMenu] = useState<string | null>(
+        location.pathname.includes('weekly-progress') ||
+        location.pathname.includes('drawing-log') ||
+        location.pathname.includes('rfi-report') ||
+        location.pathname.includes('error-log')
+            ? 'Reports'
+            : null
+    );
     const [unreadCount, setUnreadCount] = useState(0);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 

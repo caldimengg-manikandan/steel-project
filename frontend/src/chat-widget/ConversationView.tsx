@@ -7,10 +7,12 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import type { Conversation, ChatMessage, ChatAttachment } from './chatTypes';
 import { fetchMessages, sendMessage, markAsRead, deleteMessage, getChatFileUrl } from './chatApi';
 import { MessageInput } from './MessageInput';
+import { GroupMembersModal } from './GroupMembersModal';
 
 interface ConversationViewProps {
     conversation: Conversation;
     currentUserId: string;
+    currentUserRole?: string;
     isOnline: boolean;
     typingUsers: string[];
     onBack: () => void;
@@ -19,6 +21,8 @@ interface ConversationViewProps {
     onMessageSent?: (msg: ChatMessage) => void;
     onMessageDeleted?: (messageId: string) => void;
     deletedMessageEvent?: { conversationId: string; messageId: string } | null;
+    onRequestDeleteConversation?: (conversation: Conversation) => void;
+    onConversationUpdatedMeta?: (updated: Conversation) => void;
 }
 
 function formatMsgTime(dateStr: string): string {
@@ -65,6 +69,7 @@ function formatFileSize(bytes: number): string {
 export const ConversationView: React.FC<ConversationViewProps> = ({
     conversation,
     currentUserId,
+    currentUserRole,
     isOnline,
     typingUsers,
     onBack,
@@ -73,6 +78,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     onMessageSent,
     onMessageDeleted,
     deletedMessageEvent,
+    onRequestDeleteConversation,
+    onConversationUpdatedMeta,
 }) => {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -80,6 +87,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
     const [hasMore, setHasMore] = useState(false);
     const [oldestCursor, setOldestCursor] = useState<string | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [showMembersModal, setShowMembersModal] = useState(false);
 
     const streamRef = useRef<HTMLDivElement>(null);
     const isAtBottomRef = useRef(true);
@@ -223,15 +231,31 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                     </svg>
                 </button>
 
-                <div className="cw-chat-view-info">
-                    <div className="cw-chat-view-title">{title}</div>
+                <div
+                    className="cw-chat-view-info"
+                    onClick={() => { if (isGroup) setShowMembersModal(true); }}
+                    style={{ cursor: isGroup ? 'pointer' : 'default', flex: 1, minWidth: 0 }}
+                    title={isGroup ? 'Click to view or manage group members' : undefined}
+                >
+                    <div className="cw-chat-view-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+                        {isGroup && (
+                            <span style={{ fontSize: 10.5, fontWeight: 600, color: '#2563eb', background: '#eff6ff', padding: '1px 6px', borderRadius: 10, flexShrink: 0 }}>
+                                Members ▾
+                            </span>
+                        )}
+                    </div>
                     <div className="cw-chat-view-sub">
                         {typingUsers.length > 0 ? (
                             <span style={{ color: 'var(--color-primary, #1e4fd8)', fontWeight: 600 }}>
                                 {typingUsers.join(', ')} {typingUsers.length > 1 ? 'are' : 'is'} typing...
                             </span>
                         ) : isGroup ? (
-                            <span>{conversation.participantMeta?.length || conversation.participants?.length || 2} members</span>
+                            <span>
+                                {conversation.isDeletedGroup
+                                    ? 'Deleted group (read-only)'
+                                    : `${conversation.participantMeta?.length || conversation.participants?.length || 2} members • Tap to manage`}
+                            </span>
                         ) : (
                             <>
                                 <span className={`cw-status-dot ${isOnline ? 'cw-status-online' : 'cw-status-offline'}`} />
@@ -240,6 +264,31 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                         )}
                     </div>
                 </div>
+
+                {onRequestDeleteConversation && (
+                    <button
+                        type="button"
+                        onClick={() => onRequestDeleteConversation(conversation)}
+                        title={isGroup && !conversation.isDeletedGroup ? 'Delete group or chat' : 'Delete chat'}
+                        style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: '#dc2626',
+                            cursor: 'pointer',
+                            padding: 6,
+                            borderRadius: 6,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                        }}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="15" height="15">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        </svg>
+                    </button>
+                )}
             </div>
 
             {/* Message Stream */}
@@ -422,13 +471,41 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 </div>
             )}
 
-            {/* Input Bar */}
-            <MessageInput
-                onSendMessage={handleSend}
-                onTyping={onTyping}
-                onStopTyping={onStopTyping}
-                disabled={isLoading}
-            />
+            {/* Input Bar or Deleted Group Notice */}
+            {conversation.isDeletedGroup ? (
+                <div style={{
+                    padding: '12px 16px',
+                    background: '#fef2f2',
+                    borderTop: '1px solid #fecaca',
+                    color: '#991b1b',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    textAlign: 'center',
+                }}>
+                    This group has been deleted. You can no longer send messages.
+                </div>
+            ) : (
+                <MessageInput
+                    onSendMessage={handleSend}
+                    onTyping={onTyping}
+                    onStopTyping={onStopTyping}
+                    disabled={isLoading}
+                />
+            )}
+
+            {showMembersModal && isGroup && (
+                <GroupMembersModal
+                    conversation={conversation}
+                    currentUserId={currentUserId}
+                    currentUserRole={currentUserRole}
+                    onClose={() => setShowMembersModal(false)}
+                    onConversationUpdated={(updated) => {
+                        if (onConversationUpdatedMeta) {
+                            onConversationUpdatedMeta(updated);
+                        }
+                    }}
+                />
+            )}
         </div>
     );
 };

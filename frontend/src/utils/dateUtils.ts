@@ -1,7 +1,7 @@
 /**
  * Formats a given date (string or Date object) into MM-DD-YYYY format.
  */
-let globalDateFormat = 'MM-DD-YYYY';
+let globalDateFormat = 'MM/DD/YYYY';
 
 export const setGlobalDateFormat = (format: string) => {
     if (format) globalDateFormat = format;

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useMessage } from '../context/MessageContext';
 import { fetchWeeklyProgresss, saveWeeklyProgressDraft, getWeeklyProgressDownloadUrl, fetchWeeklyProgressDraft } from '../services/weeklyProgressApi';
+import DateInput from './DateInput';
 
 const DEFAULT_SOW = [
     { sNo: '', description: 'BASE BID', change: '', receivedDate: '', remarks: '' },
@@ -217,8 +218,10 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                 <label className="form-label">{label}</label>
                 {isTextarea ? (
                     <textarea className="form-control" value={summaryData[key] || ''} onChange={e => setSummaryData({ ...summaryData, [key]: e.target.value })} disabled={!editMode} rows={4} />
+                ) : isDateType ? (
+                    <DateInput className="form-control" value={summaryData[key] || ''} onChange={val => setSummaryData({ ...summaryData, [key]: val })} disabled={!editMode} />
                 ) : (
-                    <input type={isDateType ? 'date' : 'text'} className="form-control" value={summaryData[key] || ''} onChange={e => setSummaryData({ ...summaryData, [key]: e.target.value })} disabled={!editMode} />
+                    <input type="text" className="form-control" value={summaryData[key] || ''} onChange={e => setSummaryData({ ...summaryData, [key]: e.target.value })} disabled={!editMode} />
                 )}
             </div>
         );
@@ -237,7 +240,7 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                     <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
                         <div>
                             <label style={{ display: 'block', fontSize: 12, marginBottom: 4, color: 'var(--color-text-muted)' }}>Week Start Date</label>
-                            <input type="date" value={weekStartDate} onChange={e => setWeekStartDate(e.target.value)} disabled={!editMode} className="form-control" style={{ width: 160 }} />
+                            <DateInput value={weekStartDate} onChange={val => setWeekStartDate(val)} disabled={!editMode} className="form-control" style={{ width: 165 }} />
                         </div>
                         <div style={{ paddingTop: 20 }}>
                             {!editMode && <button className="btn btn-secondary" onClick={() => { setEditMode(true); if (onModeChange) onModeChange('edit'); }}>Edit Draft</button>}
@@ -353,7 +356,7 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                                                     <td style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>{displaySNo}</td>
                                                     <td><input type="text" className="form-control" style={{ padding: 4 }} value={row.description} onChange={e => { const nd = [...sowData]; nd[idx].description = e.target.value; setSowData(nd); }} disabled={!editMode} /></td>
                                                     <td><input type="text" className="form-control" style={{ padding: 4 }} value={row.change} onChange={e => { const nd = [...sowData]; nd[idx].change = e.target.value; setSowData(nd); }} disabled={!editMode} /></td>
-                                                    <td><input type="date" className="form-control" style={{ padding: 4 }} value={row.receivedDate} onChange={e => { const nd = [...sowData]; nd[idx].receivedDate = e.target.value; setSowData(nd); }} disabled={!editMode} /></td>
+                                                    <td><DateInput className="form-control" style={{ padding: 4 }} value={row.receivedDate} onChange={val => { const nd = [...sowData]; nd[idx].receivedDate = val; setSowData(nd); }} disabled={!editMode} /></td>
                                                     <td><input type="text" className="form-control" style={{ padding: 4 }} value={row.remarks} onChange={e => { const nd = [...sowData]; nd[idx].remarks = e.target.value; setSowData(nd); }} disabled={!editMode} /></td>
                                                     {editMode && (
                                                         <td style={{ width: 30, padding: 0, textAlign: 'center', border: 'none' }}>
@@ -409,10 +412,10 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.sNo} onChange={e => { const nd = [...scheduleData]; nd[idx].sNo = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea} onChange={e => { const nd = [...scheduleData]; nd[idx].seqArea = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.status} onChange={e => { const nd = [...scheduleData]; nd[idx].status = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.plannedIfaDate} onChange={e => { const nd = [...scheduleData]; nd[idx].plannedIfaDate = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.actualIfaDate} onChange={e => { const nd = [...scheduleData]; nd[idx].actualIfaDate = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.plannedFabDate} onChange={e => { const nd = [...scheduleData]; nd[idx].plannedFabDate = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.actualFabDate} onChange={e => { const nd = [...scheduleData]; nd[idx].actualFabDate = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.plannedIfaDate} onChange={val => { const nd = [...scheduleData]; nd[idx].plannedIfaDate = val; setScheduleData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.actualIfaDate} onChange={val => { const nd = [...scheduleData]; nd[idx].actualIfaDate = val; setScheduleData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.plannedFabDate} onChange={val => { const nd = [...scheduleData]; nd[idx].plannedFabDate = val; setScheduleData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.actualFabDate} onChange={val => { const nd = [...scheduleData]; nd[idx].actualFabDate = val; setScheduleData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks} onChange={e => { const nd = [...scheduleData]; nd[idx].remarks = e.target.value; setScheduleData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}
@@ -443,7 +446,7 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                                         {corData.map((row, idx) => (
                                             <tr key={idx}>
                                                 <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.cor} onChange={e => { const nd = [...corData]; nd[idx].cor = e.target.value; setCorData(nd); }} disabled={!editMode} /></td>
-                                                <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.date} onChange={e => { const nd = [...corData]; nd[idx].date = e.target.value; setCorData(nd); }} disabled={!editMode} /></td>
+                                                <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.date} onChange={val => { const nd = [...corData]; nd[idx].date = val; setCorData(nd); }} disabled={!editMode} /></td>
                                                 <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.changeReference} onChange={e => { const nd = [...corData]; nd[idx].changeReference = e.target.value; setCorData(nd); }} disabled={!editMode} /></td>
                                                 <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={(() => {
                                                     const val = String(row.corAmount || '');
@@ -507,7 +510,7 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                                         <tr key={idx}>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={idx + 1} disabled /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.transmittalNo} onChange={e => { const nd = [...transmittalData]; nd[idx].transmittalNo = e.target.value; setTransmittalData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.date} onChange={e => { const nd = [...transmittalData]; nd[idx].date = e.target.value; setTransmittalData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.date} onChange={val => { const nd = [...transmittalData]; nd[idx].date = val; setTransmittalData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.appFab} onChange={e => { const nd = [...transmittalData]; nd[idx].appFab = e.target.value; setTransmittalData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.numberOfSheets} onChange={e => { const nd = [...transmittalData]; nd[idx].numberOfSheets = e.target.value; setTransmittalData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea} onChange={e => { const nd = [...transmittalData]; nd[idx].seqArea = e.target.value; setTransmittalData(nd); }} disabled={!editMode} /></td>

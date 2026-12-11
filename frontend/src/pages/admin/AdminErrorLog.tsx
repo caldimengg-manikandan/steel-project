@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { fetchErrorLogs, saveErrorLogs, getErrorLogDownloadUrl } from '../../services/errorLogApi';
 import { useAuth } from '../../context/AuthContext';
+import DateInput from '../../components/DateInput';
 
 interface ErrorLogItem {
     _id: string;
@@ -308,7 +309,7 @@ export default function AdminErrorLog() {
                                                 </div>
                                             </td>
                                             <td style={{ position: 'sticky', left: 65, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}>
-                                                <input type="date" className="form-control" value={row.date} onChange={e => updateLog(idx, 'date', e.target.value)} disabled={!editMode} style={{ padding: 4, width: '100%', background: 'transparent', textDecoration: row.strikedOut ? 'line-through' : 'none', color: row.strikedOut ? '#9ca3af' : undefined }} />
+                                                <DateInput className="form-control" value={row.date} onChange={val => updateLog(idx, 'date', val)} disabled={!editMode} style={{ padding: 4, width: '100%', background: 'transparent', textDecoration: row.strikedOut ? 'line-through' : 'none', color: row.strikedOut ? '#9ca3af' : undefined }} />
                                             </td>
                                             <td style={{ position: 'sticky', left: 195, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>
                                                 <input type="text" className="form-control" value={row.projectName} onChange={e => updateLog(idx, 'projectName', e.target.value)} disabled={!editMode} placeholder="—" style={{ padding: 4, width: '100%', background: 'transparent', textDecoration: row.strikedOut ? 'line-through' : 'none', color: row.strikedOut ? '#9ca3af' : undefined }} />

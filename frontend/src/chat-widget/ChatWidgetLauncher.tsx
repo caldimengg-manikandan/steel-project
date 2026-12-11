@@ -94,6 +94,7 @@ export const ChatWidgetLauncher: React.FC = () => {
             {/* Chat Panel */}
             <ChatWidgetPanel
                 currentUserId={userId}
+                currentUserRole={user.role}
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
                 onMinimize={() => setIsOpen(false)}

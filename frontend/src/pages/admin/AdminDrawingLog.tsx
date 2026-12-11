@@ -1,6 +1,8 @@
 import { getProjectTargetSequences } from '../../utils/sequenceUtils';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { isFullAccessUser } from '../../types';
 import DrawingExtractionPanel from '../../components/DrawingExtractionPanel';
 import { IconSearch, IconFolder, IconBack, IconChart } from '../../components/Icons';
 import { fetchDrawingLogProjects, getDrawingLogDownloadUrl } from '../../services/drawingLogApi';
@@ -8,6 +10,9 @@ import { fetchDrawingLogProjects, getDrawingLogDownloadUrl } from '../../service
 export default function AdminDrawingLog() {
     const { projectId: urlProjectId } = useParams<{ projectId: string }>();
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const isFullAccess = isFullAccessUser(user?.role);
+    const basePath = window.location.pathname.startsWith('/dashboard') ? '/dashboard/drawing-log' : '/admin/drawing-log';
 
     const [projects, setProjects] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -37,11 +42,11 @@ export default function AdminDrawingLog() {
     );
 
     const handleSelectProject = (projectId: string) => {
-        navigate(`/admin/drawing-log/${projectId}/view`);
+        navigate(`${basePath}/${projectId}/view`);
     };
 
     const handleBack = () => {
-        navigate('/admin/drawing-log');
+        navigate(basePath);
     };
 
     return (
@@ -63,7 +68,7 @@ export default function AdminDrawingLog() {
                         <div className="card" style={{ padding: 'var(--space-lg)', marginTop: 24 }}>
                             <DrawingExtractionPanel
                                 projectId={urlProjectId}
-                                canUpload={true}
+                                canUpload={isFullAccess || selectedProject?.myPermission === 'editor' || selectedProject?.myPermission === 'admin'}
                                 project={selectedProject}
                                 sequences={selectedProject ? getProjectTargetSequences(selectedProject) : []}
                                 projectYear={selectedProject?.year}

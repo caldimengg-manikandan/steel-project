@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useMessage } from '../context/MessageContext';
 import { fetchRfiReports, fetchRfiReportDraft, saveRfiReportDraft, submitRfiReport, getRfiReportDownloadUrl } from '../services/rfiReportApi';
+import DateInput from './DateInput';
 
 interface RfiReportPanelProps {
     projectId: string;
@@ -323,11 +324,11 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                                     <option value="Low">Low</option>
                                                 </select>
                                             </td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate} onChange={e => { const nd = [...rfiData]; nd[idx].sentDate = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate} onChange={val => { const nd = [...rfiData]; nd[idx].sentDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea} onChange={e => { const nd = [...rfiData]; nd[idx].seqArea = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.rfiType} onChange={e => { const nd = [...rfiData]; nd[idx].rfiType = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description} onChange={e => { const nd = [...rfiData]; nd[idx].description = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate} onChange={e => { const nd = [...rfiData]; nd[idx].receivedDate = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate} onChange={val => { const nd = [...rfiData]; nd[idx].receivedDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks} onChange={e => { const nd = [...rfiData]; nd[idx].remarks = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}
@@ -382,11 +383,11 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                                     <option value="Low">Low</option>
                                                 </select>
                                             </td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate} onChange={e => { const nd = [...cdrfiData]; nd[idx].sentDate = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate} onChange={val => { const nd = [...cdrfiData]; nd[idx].sentDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea} onChange={e => { const nd = [...cdrfiData]; nd[idx].seqArea = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.cdrfiType} onChange={e => { const nd = [...cdrfiData]; nd[idx].cdrfiType = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description} onChange={e => { const nd = [...cdrfiData]; nd[idx].description = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="date" className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate} onChange={e => { const nd = [...cdrfiData]; nd[idx].receivedDate = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate} onChange={val => { const nd = [...cdrfiData]; nd[idx].receivedDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks} onChange={e => { const nd = [...cdrfiData]; nd[idx].remarks = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}

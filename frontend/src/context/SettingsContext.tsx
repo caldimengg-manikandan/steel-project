@@ -20,7 +20,7 @@ interface Settings {
 
 const DEFAULT_SETTINGS: Settings = {
     timezone: 'Asia/Kolkata',
-    dateFormat: 'DD/MM/YYYY',
+    dateFormat: 'MM/DD/YYYY',
     emailNotifications: true,
     weeklyProgresss: false,
     weeklyProgressDay: 4,

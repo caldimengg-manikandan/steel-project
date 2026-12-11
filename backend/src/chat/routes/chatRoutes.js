@@ -72,6 +72,8 @@ router.get('/token', (req, res) => {
 // Conversation management
 router.get('/conversations', chatController.listConversations);
 router.post('/conversations', chatController.createConversation);
+router.delete('/conversations/:id', chatController.deleteConversation);
+router.patch('/conversations/:id/participants', chatController.updateGroupParticipants);
 
 // Messages in a conversation
 router.get('/conversations/:id/messages', chatController.getMessages);

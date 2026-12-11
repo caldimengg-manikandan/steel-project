@@ -14,6 +14,7 @@ interface ConversationListProps {
     searchQuery: string;
     onSelectConversation: (conversation: Conversation) => void;
     onOpenNewChat: () => void;
+    onRequestDeleteConversation?: (conversation: Conversation) => void;
 }
 
 function getInitials(name: string): string {
@@ -52,6 +53,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
     searchQuery,
     onSelectConversation,
     onOpenNewChat,
+    onRequestDeleteConversation,
 }) => {
     // Filter by search query
     const filtered = conversations.filter(conv => {
@@ -164,11 +166,44 @@ export const ConversationList: React.FC<ConversationListProps> = ({
 
                                 <div className="cw-conv-meta">
                                     <div className="cw-conv-row1">
-                                        <div className="cw-conv-name" title={title}>
-                                            {title}
+                                        <div className="cw-conv-name" title={title} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
+                                            {isGroup && conv.isDeletedGroup && (
+                                                <span style={{ fontSize: 9.5, fontWeight: 700, padding: '1px 5px', borderRadius: 4, background: '#fee2e2', color: '#b91c1c', flexShrink: 0 }}>
+                                                    Deleted
+                                                </span>
+                                            )}
                                         </div>
-                                        <div className="cw-conv-time">
-                                            {formatChatTime(conv.lastMessageAt || conv.updatedAt)}
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                            <div className="cw-conv-time">
+                                                {formatChatTime(conv.lastMessageAt || conv.updatedAt)}
+                                            </div>
+                                            {onRequestDeleteConversation && (
+                                                <button
+                                                    type="button"
+                                                    title={isGroup && !conv.isDeletedGroup ? 'Delete group or chat' : 'Delete chat'}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onRequestDeleteConversation(conv);
+                                                    }}
+                                                    style={{
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: '#94a3b8',
+                                                        cursor: 'pointer',
+                                                        padding: 2,
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        borderRadius: 4,
+                                                    }}
+                                                >
+                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="13" height="13">
+                                                        <polyline points="3 6 5 6 21 6" />
+                                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                                    </svg>
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
 

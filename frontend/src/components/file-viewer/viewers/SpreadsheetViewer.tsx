@@ -203,7 +203,7 @@ export default function SpreadsheetViewer({
                                         </td>
                                         {Array.from({ length: maxCols }).map((_, colIdx) => {
                                             const val = row ? row[colIdx] : '';
-                                            const displayVal = val instanceof Date ? val.toLocaleDateString() : String(val ?? '');
+                                            const displayVal = val instanceof Date ? val.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) : String(val ?? '');
                                             return (
                                                 <td key={colIdx} title={displayVal}>
                                                     {displayVal}

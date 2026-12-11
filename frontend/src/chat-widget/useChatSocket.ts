@@ -60,7 +60,9 @@ export function useChatSocket(
     onConversationUpdated?: (update: { conversationId: string; lastMessage: ChatMessage; unreadCount: number }) => void,
     onConversationCreated?: (conv: Conversation) => void,
     onMessagesRead?: (data: { conversationId: string; readerId: string }) => void,
-    onMessageDeleted?: (data: { conversationId: string; messageId: string }) => void
+    onMessageDeleted?: (data: { conversationId: string; messageId: string }) => void,
+    onGroupDeleted?: (data: { conversationId: string; isDeletedGroup: boolean; deletedGroupAt?: string; lastMessagePreview?: string }) => void,
+    onParticipantsUpdated?: (conv: Conversation) => void
 ) {
     const [isConnected, setIsConnected] = useState(false);
     const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
@@ -217,6 +219,8 @@ export function useChatSocket(
             socket.on('conversation_created', handleConvCreated);
             socket.on('messages_read', handleRead);
             socket.on('message_deleted', handleMessageDeleted);
+            if (onGroupDeleted) socket.on('conversation_group_deleted', onGroupDeleted);
+            if (onParticipantsUpdated) socket.on('conversation_participants_updated', onParticipantsUpdated);
 
             if (socket.connected) {
                 handleConnect();
@@ -239,6 +243,8 @@ export function useChatSocket(
                 globalSocket.off('conversation_created', handleConvCreated);
                 globalSocket.off('messages_read', handleRead);
                 globalSocket.off('message_deleted', handleMessageDeleted);
+                if (onGroupDeleted) globalSocket.off('conversation_group_deleted', onGroupDeleted);
+                if (onParticipantsUpdated) globalSocket.off('conversation_participants_updated', onParticipantsUpdated);
             }
         };
     }, [userId]);

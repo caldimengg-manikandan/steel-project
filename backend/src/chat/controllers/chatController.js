@@ -83,6 +83,7 @@ exports.listConversations = async (req, res) => {
     const conversations = await Conversation.find({
         adminId: new mongoose.Types.ObjectId(adminId),
         participants: new mongoose.Types.ObjectId(userId),
+        hiddenFor: { $ne: new mongoose.Types.ObjectId(userId) },
     })
         .populate('lastMessage')
         .sort({ lastMessageAt: -1 })
@@ -132,6 +133,12 @@ exports.createConversation = async (req, res) => {
             .lean();
 
         if (existing) {
+            if (Array.isArray(existing.hiddenFor) && existing.hiddenFor.some(id => id.toString() === currentUserId)) {
+                await Conversation.updateOne(
+                    { _id: existing._id },
+                    { $pull: { hiddenFor: new mongoose.Types.ObjectId(currentUserId) } }
+                );
+            }
             const unread = (existing.unreadCounts || {})[currentUserId] || 0;
             return res.json({ success: true, conversation: { ...existing, unreadCount: unread } });
         }
@@ -154,6 +161,7 @@ exports.createConversation = async (req, res) => {
         participants: uniqueIds.map(id => new mongoose.Types.ObjectId(id)),
         participantMeta,
         adminId: new mongoose.Types.ObjectId(adminId),
+        createdBy: new mongoose.Types.ObjectId(currentUserId),
         lastMessageAt: new Date(),
         unreadCounts: {},
     });
@@ -198,6 +206,10 @@ exports.getMessages = async (req, res) => {
     const isParticipant = conversation.participants.some(p => p.toString() === userId);
     if (!isParticipant) {
         return res.status(403).json({ error: 'Access denied to this conversation.' });
+    }
+
+    if (conversation.type === 'group' && conversation.isDeletedGroup) {
+        return res.status(403).json({ error: 'This group has been deleted. You can no longer send messages.' });
     }
 
     const query = { conversationId: new mongoose.Types.ObjectId(conversationId) };
@@ -257,6 +269,10 @@ exports.sendMessage = async (req, res) => {
         return res.status(403).json({ error: 'Access denied to this conversation.' });
     }
 
+    if (conversation.type === 'group' && conversation.isDeletedGroup) {
+        return res.status(403).json({ error: 'This group has been deleted. You can no longer send messages.' });
+    }
+
     if (!content.trim() && (!attachments || attachments.length === 0)) {
         return res.status(400).json({ error: 'Message cannot be empty.' });
     }
@@ -291,6 +307,7 @@ exports.sendMessage = async (req, res) => {
     conversation.lastMessagePreview = preview;
     conversation.lastMessageAt = message.createdAt;
     conversation.unreadCounts = unreadMap;
+    conversation.hiddenFor = [];
     await conversation.save();
 
     const messageObj = message.toObject();
@@ -624,6 +641,193 @@ exports.deleteMessage = async (req, res) => {
     } catch (err) {
         console.error('[Chat] deleteMessage error:', err);
         res.status(500).json({ error: 'Failed to delete message.' });
+    }
+};
+
+const GROUP_MANAGER_ROLES = ['admin', 'superadmin', 'project_manager', 'assistant_project_manager', 'team_lead', 'assistant_team_lead'];
+
+function canManageGroup(conversation, userId, userRole) {
+    if (!conversation || conversation.type !== 'group') return false;
+    if (conversation.createdBy && conversation.createdBy.toString() === String(userId)) return true;
+    return GROUP_MANAGER_ROLES.includes(String(userRole || '').toLowerCase());
+}
+
+/**
+ * Delete a conversation (chat alone for current user, or group/team for everyone)
+ * DELETE /api/chat/conversations/:id?mode=chat|group
+ */
+exports.deleteConversation = async (req, res) => {
+    try {
+        const userId = req.principal.id;
+        const userRole = req.principal.role;
+        const conversationId = req.params.id;
+        const mode = (req.query.mode || req.body?.mode || 'chat').toLowerCase();
+
+        if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+            return res.status(400).json({ error: 'Invalid conversation ID' });
+        }
+
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation) {
+            return res.status(404).json({ error: 'Conversation not found' });
+        }
+
+        const isParticipant = conversation.participants.some(p => p.toString() === userId);
+        if (!isParticipant) {
+            return res.status(403).json({ error: 'Access denied to this conversation.' });
+        }
+
+        if (mode === 'group') {
+            if (conversation.type !== 'group') {
+                return res.status(400).json({ error: 'Only group conversations can be deleted as a group.' });
+            }
+            if (!canManageGroup(conversation, userId, userRole)) {
+                return res.status(403).json({ error: 'Only the group creator or a TL/PM/APM/Admin can delete this group for everyone.' });
+            }
+
+            conversation.isDeletedGroup = true;
+            conversation.deletedGroupBy = new mongoose.Types.ObjectId(userId);
+            conversation.deletedGroupAt = new Date();
+            conversation.lastMessagePreview = 'This group was deleted';
+            await conversation.save();
+
+            try {
+                const io = getSocketIO();
+                if (io) {
+                    conversation.participants.forEach(pId => {
+                        io.to(`user:${pId.toString()}`).emit('conversation_group_deleted', {
+                            conversationId: conversation._id.toString(),
+                            isDeletedGroup: true,
+                            deletedGroupAt: conversation.deletedGroupAt,
+                            lastMessagePreview: conversation.lastMessagePreview,
+                        });
+                    });
+                }
+            } catch (sErr) {
+                console.error('[Chat] Socket group delete emit error:', sErr.message);
+            }
+
+            return res.json({
+                success: true,
+                mode: 'group',
+                conversationId: conversation._id.toString(),
+                isDeletedGroup: true,
+            });
+        }
+
+        // Default mode === 'chat': remove/hide this chat for the current user
+        const userObjId = new mongoose.Types.ObjectId(userId);
+        if (!conversation.hiddenFor.some(id => id.toString() === userId)) {
+            conversation.hiddenFor.push(userObjId);
+        }
+        if (conversation.unreadCounts) {
+            conversation.unreadCounts.set(userId, 0);
+        }
+        await conversation.save();
+
+        return res.json({
+            success: true,
+            mode: 'chat',
+            conversationId: conversation._id.toString(),
+        });
+    } catch (err) {
+        console.error('[Chat] deleteConversation error:', err);
+        res.status(500).json({ error: 'Failed to delete conversation.' });
+    }
+};
+
+/**
+ * Add or remove participants in an existing group conversation
+ * PATCH /api/chat/conversations/:id/participants
+ * Body: { addUserIds?: string[], removeUserIds?: string[] }
+ */
+exports.updateGroupParticipants = async (req, res) => {
+    try {
+        const userId = req.principal.id;
+        const userRole = req.principal.role;
+        const adminId = req.principal.adminId;
+        const conversationId = req.params.id;
+        const { addUserIds = [], removeUserIds = [] } = req.body || {};
+
+        if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+            return res.status(400).json({ error: 'Invalid conversation ID' });
+        }
+
+        const conversation = await Conversation.findById(conversationId);
+        if (!conversation) {
+            return res.status(404).json({ error: 'Conversation not found' });
+        }
+
+        const isParticipant = conversation.participants.some(p => p.toString() === userId);
+        if (!isParticipant) {
+            return res.status(403).json({ error: 'Access denied to this conversation.' });
+        }
+
+        if (conversation.type !== 'group') {
+            return res.status(400).json({ error: 'Participants can only be modified for group chats.' });
+        }
+
+        if (conversation.isDeletedGroup) {
+            return res.status(403).json({ error: 'Cannot modify members of a deleted group.' });
+        }
+
+        if (!canManageGroup(conversation, userId, userRole)) {
+            return res.status(403).json({ error: 'Only the group creator or a TL/PM/APM/Admin can manage group members.' });
+        }
+
+        const prevParticipantIds = conversation.participants.map(p => p.toString());
+
+        if (Array.isArray(addUserIds) && addUserIds.length > 0) {
+            const validAddIds = addUserIds.filter(id => mongoose.Types.ObjectId.isValid(id));
+            const newMetas = await resolveParticipants(validAddIds, adminId);
+            for (const meta of newMetas) {
+                const mIdStr = meta.id.toString();
+                if (!conversation.participants.some(p => p.toString() === mIdStr)) {
+                    conversation.participants.push(meta.id);
+                    conversation.participantMeta.push(meta);
+                }
+                // Ensure newly added user can see the conversation
+                conversation.hiddenFor = (conversation.hiddenFor || []).filter(h => h.toString() !== mIdStr);
+            }
+        }
+
+        if (Array.isArray(removeUserIds) && removeUserIds.length > 0) {
+            const removeSet = new Set(removeUserIds.map(String));
+            const remaining = conversation.participants.filter(p => !removeSet.has(p.toString()));
+            if (remaining.length === 0) {
+                return res.status(400).json({ error: 'Group must have at least one participant.' });
+            }
+            conversation.participants = remaining;
+            conversation.participantMeta = (conversation.participantMeta || []).filter(m => !removeSet.has(m.id.toString()));
+        }
+
+        await conversation.save();
+        const updatedConv = await Conversation.findById(conversation._id).populate('lastMessage').lean();
+
+        try {
+            const io = getSocketIO();
+            if (io) {
+                const allAffected = new Set([
+                    ...prevParticipantIds,
+                    ...conversation.participants.map(p => p.toString()),
+                ]);
+                allAffected.forEach(pId => {
+                    const unread = (updatedConv.unreadCounts || {})[pId] || 0;
+                    io.to(`user:${pId}`).emit('conversation_participants_updated', {
+                        ...updatedConv,
+                        unreadCount: unread,
+                    });
+                });
+            }
+        } catch (sErr) {
+            console.error('[Chat] Socket participant update emit error:', sErr.message);
+        }
+
+        const myUnread = (updatedConv.unreadCounts || {})[userId] || 0;
+        res.json({ success: true, conversation: { ...updatedConv, unreadCount: myUnread } });
+    } catch (err) {
+        console.error('[Chat] updateGroupParticipants error:', err);
+        res.status(500).json({ error: 'Failed to update group members.' });
     }
 };
 

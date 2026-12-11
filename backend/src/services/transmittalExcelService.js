@@ -300,7 +300,7 @@ async function generateDrawingLogExcel(drawingLog, projectDetails, logoPath) {
             const transmittals = await Transmittal.find({ projectId }, 'transmittalNumber createdAt').lean();
             const formatDt = (d) => {
                 if (!d) return '';
-                return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                return new Date(d).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
             };
             transmittals.forEach(t => {
                 if (t.createdAt) {

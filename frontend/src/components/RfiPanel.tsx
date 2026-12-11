@@ -514,7 +514,7 @@ export default function RfiExtractionPanel({
                                                 </span>
                                             </td>
                                             <td className="text-muted">{ext.uploadedBy}</td>
-                                            <td className="text-muted">{new Date(ext.createdAt).toLocaleString()}</td>
+                                            <td className="text-muted">{new Date(ext.createdAt).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
                                             {isAdmin && (
                                                 <td>
                                                     <button className="btn btn-ghost btn-icon btn-sm" onClick={(e) => handleDelete(ext._id, e)}>

@@ -280,7 +280,7 @@ exports.downloadExcel = async (req, res) => {
         
         let report;
         if (reportId === 'empty') {
-            const summaryData = { date: new Date().toLocaleDateString() };
+            const summaryData = { date: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) };
             try {
                 const project = await Project.findById(projectId);
                 if (project) {

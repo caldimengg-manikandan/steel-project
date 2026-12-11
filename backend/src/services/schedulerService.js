@@ -89,7 +89,7 @@ async function sendProjectStatusEmail() {
         const { transporter, from } = conn;
         const html = `
             <h3>Weekly Project Status Summary Report</h3>
-            <p>Please find attached the consolidated Project Status report spreadsheet for all active projects as of ${new Date().toLocaleDateString('en-IN')}.</p>
+            <p>Please find attached the consolidated Project Status report spreadsheet for all active projects as of ${new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}.</p>
             <br/>
             <p>Best regards,<br/>Steel Project DMS</p>
         `;
@@ -97,7 +97,7 @@ async function sendProjectStatusEmail() {
         await transporter.sendMail({
             from,
             to: pmEmails.join(', '),
-            subject: `📊 Project Status Summary Report — ${new Date().toLocaleDateString('en-IN')}`,
+            subject: `📊 Project Status Summary Report — ${new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}`,
             html,
             attachments: [{
                 filename,

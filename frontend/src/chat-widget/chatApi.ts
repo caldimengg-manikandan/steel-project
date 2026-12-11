@@ -149,6 +149,29 @@ export async function deleteMessage(conversationId: string, messageId: string): 
     await handleResponse<{ success: boolean }>(res);
 }
 
+export async function deleteConversation(conversationId: string, mode: 'chat' | 'group'): Promise<void> {
+    const res = await fetch(`${BASE}/chat/conversations/${conversationId}?mode=${mode}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+    });
+    await handleResponse<{ success: boolean }>(res);
+}
+
+export async function updateGroupParticipants(
+    conversationId: string,
+    payload: { addUserIds?: string[]; removeUserIds?: string[] }
+): Promise<Conversation> {
+    const res = await fetch(`${BASE}/chat/conversations/${conversationId}/participants`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+    });
+    const data = await handleResponse<{ success: boolean; conversation: Conversation }>(res);
+    return data.conversation;
+}
+
 export function getChatFileUrl(att: ChatAttachment): string {
     if (!att || (!att.url && !att.filename)) return '#';
 
