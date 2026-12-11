@@ -1082,9 +1082,9 @@ export default function EmployeeInboxPage() {
         <>
             <style>{`@keyframes mail-spin { to { transform: rotate(360deg); } }`}</style>
 
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: '100%', overflow: 'hidden', flex: 1 }}>
+            <div className="mail-shell">
                 {/* ── Header ───────────────────────────────── */}
-                <div style={{ padding: '16px 24px 10px 24px', flexShrink: 0, borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-page)' }}>
+                <div className="mail-header-bar">
                     <div className="page-header" style={{ marginBottom: 10 }}>
                         <div className="page-header-left">
                             <h1 className="page-title" style={{ fontSize: 22 }}>
@@ -1143,9 +1143,9 @@ export default function EmployeeInboxPage() {
                 </div>
 
                 {/* ── Master-detail ─────────────────────────── */}
-                <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+                <div className="mail-split">
                     {/* Left: inbox list (independent scroll) */}
-                    <div style={{ width: 380, flexShrink: 0, height: '100%', minHeight: 0, borderRight: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', background: 'var(--color-bg-card)' }}>
+                    <div className="mail-list-pane">
 
 
                         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', minHeight: 0, overflowY: 'auto' }}>
@@ -1204,7 +1204,7 @@ export default function EmployeeInboxPage() {
                     </div>
 
                     {/* Right: detail (independent scroll) */}
-                    <div style={{ flex: 1, minWidth: 0, height: '100%', minHeight: 0, overflow: 'hidden', background: 'var(--color-bg-page)', display: 'flex', flexDirection: 'column' }}>
+                    <div className="mail-detail-pane">
                         {selectedItem ? (
                             <InboxErrorBoundary>
                                 <InboxDetail key={selectedItem._id || (selectedItem as any).id || (selectedItem as any).forwardingId || selectedItem.emailId} item={selectedItem} loadingAttachments={loadingDetail} />
@@ -1221,7 +1221,7 @@ export default function EmployeeInboxPage() {
                     </div>
 
                     {/* Right Sidebar: Custom Folders Panel */}
-                    <div style={{ width: 280, flexShrink: 0, height: '100%', minHeight: 0, borderLeft: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', background: 'var(--color-bg-card)' }}>
+                    <div className="mail-folders-pane">
                         <div style={{ borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-page)', flexShrink: 0 }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px 6px 12px' }}>
                                 <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)' }}>

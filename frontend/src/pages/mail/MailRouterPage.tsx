@@ -2431,9 +2431,9 @@ export default function MailRouterPage() {
                 />
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: '100%', overflow: 'hidden', flex: 1 }}>
+            <div className="mail-shell">
                 {/* ── Page Header (Sticky/Pinned at top) ──── */}
-                <div style={{ padding: '16px 24px 10px 24px', flexShrink: 0, borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-page)' }}>
+                <div className="mail-header-bar">
                     <div className="page-header" style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                         <div className="page-header-left">
                             <h1 className="page-title" style={{ fontSize: 22 }}>Mail Router</h1>
@@ -2624,7 +2624,7 @@ export default function MailRouterPage() {
                  * over the content on hover WITHOUT pushing anything to the right.
                  * The sidebar root only consumes 48px of layout width when collapsed.
                  */}
-                <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden', position: 'relative' }}>
+                <div className="mail-split">
                     {/* Gmail-style hover sidebar */}
                     <MailSidebar
                         activeFolder={activeFolder}
@@ -2641,18 +2641,11 @@ export default function MailRouterPage() {
                     />
                     {/* Left: email list (independent vertical scroll) */}
                     <div
+                        className="mail-list-pane"
                         style={{
-                            width: 380,
-                            flexShrink: 0,
-                            height: '100%',
-                            minHeight: 0,
-                            display: 'flex',
-                            flexDirection: 'column',
                             alignItems: 'stretch',
                             justifyContent: 'flex-start',
-                            borderRight: '1px solid var(--color-border)',
                             overflowY: 'auto',
-                            background: 'var(--color-bg-card)',
                         }}
                         onScroll={e => {
                             const el = e.currentTarget;
@@ -2748,7 +2741,7 @@ export default function MailRouterPage() {
                     </div>
 
                     {/* Right: email detail (independent vertical scroll) */}
-                    <div style={{ flex: 1, minWidth: 0, height: '100%', minHeight: 0, overflow: 'hidden', background: 'var(--color-bg-page)', display: 'flex', flexDirection: 'column' }}>
+                    <div className="mail-detail-pane">
                         {selectedEmail ? (
                             <DetailErrorBoundary>
                                 <EmailDetail

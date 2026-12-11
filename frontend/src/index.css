@@ -4553,6 +4553,147 @@ table tbody tr:hover td {
   padding: 7px 10px !important;
 }
 
+/* ─── Mail Router & Inbox Responsive Layout (Desktop + Mobile Desktop-Site) ─── */
+.mail-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.mail-header-bar {
+  padding: 16px 24px 10px 24px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-page);
+}
+
+.mail-split {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.mail-list-pane {
+  width: 380px;
+  flex-shrink: 0;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-card);
+}
+
+.mail-detail-pane {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg-page);
+  display: flex;
+  flex-direction: column;
+}
+
+.mail-folders-pane {
+  width: 280px;
+  flex-shrink: 0;
+  height: 100%;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-card);
+}
+
+@media (max-width: 1200px) {
+  .mail-header-bar {
+    padding: 12px 14px 8px 14px;
+  }
+
+  .mail-list-pane {
+    width: 270px;
+  }
+
+  .mail-folders-pane {
+    width: 220px;
+  }
+}
+
+@media (max-width: 1050px), (max-height: 680px) {
+  .main-content.main-content-viewport {
+    height: auto !important;
+    min-height: 100dvh;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .page-content.page-content-viewport {
+    height: auto !important;
+    min-height: calc(100dvh - var(--header-height));
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .mail-shell {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .mail-split {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .mail-list-pane {
+    width: 270px;
+    min-height: 420px;
+    max-height: 70vh;
+  }
+
+  .mail-detail-pane {
+    flex: 1 1 320px;
+    min-width: 300px;
+    min-height: 420px;
+    max-height: 75vh;
+  }
+
+  .mail-folders-pane {
+    width: 100%;
+    height: auto;
+    max-height: 300px;
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+@media (max-width: 720px) {
+  .mail-list-pane {
+    width: 100%;
+    max-height: 45vh;
+    min-height: 260px;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .mail-detail-pane {
+    width: 100%;
+    flex: 1 1 100%;
+    min-width: 0;
+    min-height: 360px;
+    max-height: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html,
   * {
