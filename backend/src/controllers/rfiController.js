@@ -123,6 +123,9 @@ exports.uploadRfiDrawing = async (req, res) => {
         runRfiExtraction(doc._id, fileRef);
     }
 
+    const { logActivity, getActorFromReq } = require('../utils/logger');
+    await logActivity(getActorFromReq(req), 'RFI', `Uploaded ${createdExtractions.length} RFI(s) to "${projectName}"`);
+
     res.status(202).json({
         message: `${createdExtractions.length} RFI drawing(s) scheduled for extraction.`,
         extractions: createdExtractions

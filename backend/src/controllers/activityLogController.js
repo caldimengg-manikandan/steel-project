@@ -1,16 +1,25 @@
 const ActivityLog = require('../models/ActivityLog');
+const { formatActorName } = require('../utils/logger');
 
 exports.getLogs = async (req, res) => {
     try {
-        const limit = parseInt(req.query.limit) || 100;
-        const skip = parseInt(req.query.skip) || 0;
+        const limit = req.query.limit !== undefined ? parseInt(req.query.limit, 10) : 5000;
+        const skip = parseInt(req.query.skip, 10) || 0;
 
-        const logs = await ActivityLog.find()
-            .sort({ timestamp: -1 })
-            .skip(skip)
-            .limit(limit);
+        let query = ActivityLog.find().sort({ timestamp: -1 }).skip(skip);
+        if (limit > 0) {
+            query = query.limit(limit);
+        }
 
-        const total = await ActivityLog.countDocuments();
+        const [rawLogs, total] = await Promise.all([
+            query.lean(),
+            ActivityLog.countDocuments()
+        ]);
+
+        const logs = rawLogs.map(l => ({
+            ...l,
+            user: formatActorName(l.user)
+        }));
 
         res.json({
             logs,

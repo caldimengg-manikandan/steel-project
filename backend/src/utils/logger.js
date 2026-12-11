@@ -1,6 +1,31 @@
 const ActivityLog = require('../models/ActivityLog');
 
 /**
+ * Normalizes an actor/user display string:
+ * - Removes duplicate parentheticals like "K M ARAVINTH (K M ARAVINTH)" -> "K M ARAVINTH"
+ * - Replaces empty / "Unknown" with "System"
+ */
+function formatActorName(actor) {
+    let str = String(actor || '').trim();
+    if (!str || str.toLowerCase() === 'unknown') return 'System';
+
+    const parenMatch = str.match(/^(.+?)\s*\(([^)]+)\)$/);
+    if (parenMatch) {
+        const outer = parenMatch[1].trim();
+        const inner = parenMatch[2].trim();
+        if (outer.toLowerCase() === inner.toLowerCase()) {
+            str = outer;
+        }
+    }
+    return str;
+}
+
+function getActorFromReq(req) {
+    const raw = req?.principal?.displayName || req?.principal?.username || req?.user?.displayName || req?.user?.username || 'System';
+    return formatActorName(raw);
+}
+
+/**
  * Utility to log system activity
  * 
  * @param {String} user - User identifier (username, email, or "System")
@@ -18,7 +43,7 @@ const logActivity = async (user, module, event) => {
         }
 
         const log = new ActivityLog({
-            user: user || 'System',
+            user: formatActorName(user),
             module,
             event
         });
@@ -29,5 +54,7 @@ const logActivity = async (user, module, event) => {
 };
 
 module.exports = {
-    logActivity
+    logActivity,
+    formatActorName,
+    getActorFromReq
 };

@@ -34,6 +34,7 @@ const { buildProjectQueryForUser } = require('../utils/projectAccessFilter');
 const storageGateway = require('../utils/storageGateway');
 const { runExtractionPipeline } = require('../services/extractionService');
 const { calculateSowProgress, rebalanceSowPercentages } = require('../utils/sowCalculator');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 /**
  * GET /api/admin/projects
@@ -335,6 +336,7 @@ async function createProject(req, res) {
     }
 
     const project = await Project.create(projectPayload);
+    await logActivity(getActorFromReq(req), 'Projects', `Created project "${project.name}"`);
 
     const Notification = require('../models/Notification');
     try {
@@ -593,6 +595,7 @@ async function updateProject(req, res) {
     }
 
     await project.save();
+    await logActivity(getActorFromReq(req), 'Projects', `Updated project "${project.name}"`);
     const projectWithStats = await attachProjectStats(project);
     res.json({ project: projectWithStats });
 }
@@ -738,6 +741,7 @@ async function deleteProject(req, res) {
     ]);
 
     // 4. Send email alert to that particular team (PM, APM, Team Lead)
+    await logActivity(getActorFromReq(req), 'Projects', `Deleted project "${project.name}"`);
     try {
         const User = require('../models/User');
         const { sendFolderDeletionAlert } = require('../services/emailService');

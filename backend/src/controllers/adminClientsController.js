@@ -5,6 +5,7 @@
  */
 const Client = require('../models/Client');
 const Project = require('../models/Project');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 /**
  * GET /api/admin/clients
@@ -36,6 +37,7 @@ async function createClient(req, res) {
             status: status || 'active',
             createdByAdminId: adminId
         });
+        await logActivity(getActorFromReq(req), 'Clients', `Created client "${client.name}"`);
         res.status(201).json({ client });
     } catch (err) {
         if (err.code === 11000) {
@@ -64,6 +66,7 @@ async function updateClient(req, res) {
     if (status !== undefined) client.status = status;
 
     await client.save();
+    await logActivity(getActorFromReq(req), 'Clients', `Updated client "${client.name}"`);
     res.json({ client });
 }
 
@@ -87,6 +90,7 @@ async function deleteClient(req, res) {
     }
 
     await client.deleteOne();
+    await logActivity(getActorFromReq(req), 'Clients', `Deleted client "${client.name}"`);
     res.json({ message: `Client "${client.name}" deleted successfully.` });
 }
 

@@ -16,6 +16,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Admin = require('../models/Admin');
 const Project = require('../models/Project');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 /**
  * GET /api/admin/users
@@ -99,6 +100,7 @@ async function createUser(req, res) {
     });
 
     res.status(201).json({ user: user.toSafeObject() });
+    logActivity(getActorFromReq(req), 'Users', `Created user "${user.displayName || user.username}" [${user.role}]`);
 }
 
 /**
@@ -149,6 +151,7 @@ async function updateUser(req, res) {
     }
 
     await user.save();
+    await logActivity(getActorFromReq(req), 'Users', `Updated user "${user.displayName || user.username}"`);
     res.json({ user: user.toSafeObject() });
 }
 
@@ -176,6 +179,7 @@ async function deleteUser(req, res) {
         session.endSession();
     }
 
+    await logActivity(getActorFromReq(req), 'Users', `Deleted user "${user.displayName || user.username}"`);
     res.json({ message: `User "${user.username}" deleted. All project assignments removed.` });
 }
 

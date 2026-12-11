@@ -96,7 +96,7 @@ export default function AdminSettings() {
     const [activeTab, setActiveTab] = useState<TabId>('access');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [logSearch, setLogSearch] = useState('');
-    const [logCategory, setLogCategory] = useState<'all' | 'auth' | 'config'>('all');
+    const [logCategory, setLogCategory] = useState<'all' | 'auth' | 'config' | 'projects' | 'modules'>('all');
     const [logs, setLogs] = useState<any[]>([]);
     const [loadingLogs, setLoadingLogs] = useState(false);
     const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -178,7 +178,7 @@ export default function AdminSettings() {
     const fetchLogs = async () => {
         setLoadingLogs(true);
         try {
-            const res = await fetch(`${BASE}/admin/activity-logs`, {
+            const res = await fetch(`${BASE}/admin/activity-logs?limit=5000`, {
                 credentials: 'include'
             });
             if (res.ok) {
@@ -798,6 +798,28 @@ export default function AdminSettings() {
                                     >
                                         Settings & Config ({logs.filter(l => (l.module || '').toLowerCase() === 'config').length})
                                     </button>
+                                    <button 
+                                        type="button"
+                                        onClick={() => setLogCategory('projects')}
+                                        style={{ 
+                                            background: logCategory === 'projects' ? 'var(--color-primary)' : 'transparent', 
+                                            color: logCategory === 'projects' ? '#fff' : 'var(--color-text-muted)',
+                                            border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
+                                        }}
+                                    >
+                                        Projects ({logs.filter(l => (l.module || '').toLowerCase() === 'projects').length})
+                                    </button>
+                                    <button 
+                                        type="button"
+                                        onClick={() => setLogCategory('modules')}
+                                        style={{ 
+                                            background: logCategory === 'modules' ? 'var(--color-primary)' : 'transparent', 
+                                            color: logCategory === 'modules' ? '#fff' : 'var(--color-text-muted)',
+                                            border: 'none', borderRadius: 16, padding: '4px 12px', fontSize: 12, fontWeight: 500, cursor: 'pointer'
+                                        }}
+                                    >
+                                        All Modules ({logs.filter(l => !['auth', 'config'].includes((l.module || '').toLowerCase())).length})
+                                    </button>
                                 </div>
                                 <div className="search-input-wrapper" style={{ width: 180, background: 'var(--color-bg-page)', border: '1px solid var(--color-border-light)', borderRadius: 20, display: 'flex', alignItems: 'center', padding: '0 12px' }}>
                                     <span style={{ opacity: 0.5, flexShrink: 0, display: 'inline-flex', alignItems: 'center' }}><IconSearch /></span>
@@ -842,6 +864,10 @@ export default function AdminSettings() {
                                                 if (!isAuth) return false;
                                             } else if (logCategory === 'config') {
                                                 if ((l.module || '').toLowerCase() !== 'config') return false;
+                                            } else if (logCategory === 'projects') {
+                                                if ((l.module || '').toLowerCase() !== 'projects') return false;
+                                            } else if (logCategory === 'modules') {
+                                                if (['auth', 'config'].includes((l.module || '').toLowerCase())) return false;
                                             }
                                             if (!logSearch.trim()) return true;
                                             const term = logSearch.toLowerCase();

@@ -132,7 +132,11 @@ async function userLogin(req, res) {
             maxAge: 8 * 60 * 60 * 1000
         });
         
-        const userDisplay = user.displayName ? `${user.displayName} (${user.username})` : user.username;
+        const cleanDisplay = (user.displayName || '').trim();
+        const cleanUser = (user.username || '').trim();
+        const userDisplay = (cleanDisplay && cleanUser && cleanDisplay.toLowerCase() !== cleanUser.toLowerCase())
+            ? `${cleanDisplay} (${cleanUser})`
+            : (cleanDisplay || cleanUser || 'User');
         await logActivity(userDisplay, 'Auth', `User logged in [Role: ${user.role.replace(/_/g, ' ')}]`);
         res.json({ 
             user: user.toSafeObject(),
@@ -157,12 +161,14 @@ async function getMe(req, res) {
  * Clears the sdms_token cookie.
  */
 async function logout(req, res) {
-    let username = 'Unknown';
+    let username = 'System';
     try {
-        const token = req.cookies?.sdms_token;
+        const authHeader = req.headers?.authorization || '';
+        const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+        const token = req.cookies?.sdms_token || bearerToken;
         if (token) {
             const decoded = jwt.verify(token, process.env.JWT_SECRET, { ignoreExpiration: true });
-            username = decoded.username;
+            username = decoded.displayName || decoded.username || decoded.email || 'System';
         }
     } catch(e) {}
     

@@ -133,6 +133,9 @@ exports.uploadAndExtract = async (req, res) => {
         });
     }
 
+    const { logActivity, getActorFromReq } = require('../utils/logger');
+    await logActivity(getActorFromReq(req), 'Drawings', `Uploaded ${req.files.length} drawing(s) to project`);
+
     res.status(202).json({
         message: `${req.files.length} file(s) uploaded. Extraction started.`,
         extractionIds: savedDocs.map(d => d._id),
