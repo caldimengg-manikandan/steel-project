@@ -316,20 +316,34 @@ export default function AdminPermissions() {
                 </div>
 
                 {/* Search & Filter */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 'var(--space-lg)' }}>
-                    <input
-                        type="text"
-                        className="form-input"
-                        placeholder="Search by user name, email, or project..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        style={{ flex: '1 1 240px' }}
-                    />
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 'var(--space-lg)', alignItems: 'center' }}>
+                    <div style={{ position: 'relative', flex: '1 1 260px' }}>
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            width="15"
+                            height="15"
+                            style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }}
+                        >
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                        <input
+                            type="text"
+                            className="form-control"
+                            placeholder="Search by user name, email, or project..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            style={{ width: '100%', paddingLeft: 36, height: 38, borderRadius: 8 }}
+                        />
+                    </div>
                     <select
-                        className="form-select"
+                        className="form-control"
                         value={selectedProjectFilter}
                         onChange={(e) => setSelectedProjectFilter(e.target.value)}
-                        style={{ flex: '0 1 260px' }}
+                        style={{ flex: '0 1 260px', height: 38, borderRadius: 8 }}
                     >
                         <option value="all">All Projects ({projects.length})</option>
                         {projects.map((p) => (
@@ -442,10 +456,10 @@ export default function AdminPermissions() {
                                                         </div>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                                             <select
-                                                                className="form-select"
+                                                                className="form-control form-control-sm"
                                                                 value={a.permission}
                                                                 onChange={(e) => handlePermissionChange(a.projectId, a.userId, e.target.value as Permission)}
-                                                                style={{ padding: '4px 8px', fontSize: 12, minWidth: 96 }}
+                                                                style={{ padding: '4px 10px', fontSize: 12.5, minWidth: 105, height: 32, borderRadius: 6 }}
                                                                 title="Change permission level"
                                                             >
                                                                 <option value="viewer">Viewer</option>
@@ -485,7 +499,7 @@ export default function AdminPermissions() {
                             <div className="form-group">
                                 <label className="form-label">Project</label>
                                 <select
-                                    className="form-select"
+                                    className="form-control"
                                     value={assignProjectId}
                                     onChange={(e) => setAssignProjectId(e.target.value)}
                                 >
@@ -497,7 +511,7 @@ export default function AdminPermissions() {
                             <div className="form-group">
                                 <label className="form-label">User</label>
                                 <select
-                                    className="form-select"
+                                    className="form-control"
                                     value={assignUserId}
                                     onChange={(e) => setAssignUserId(e.target.value)}
                                 >
@@ -511,7 +525,7 @@ export default function AdminPermissions() {
                             <div className="form-group">
                                 <label className="form-label">Permission Level</label>
                                 <select
-                                    className="form-select"
+                                    className="form-control"
                                     value={assignPerm}
                                     onChange={(e) => setAssignPerm(e.target.value as Permission)}
                                 >
