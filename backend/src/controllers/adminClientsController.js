@@ -203,6 +203,8 @@ async function bulkCreateClients(req, res) {
         // Cleanup temp file
         try { fs.unlinkSync(req.file.path); } catch (e) { }
 
+        await logActivity(getActorFromReq(req), 'Clients', `Bulk uploaded clients (Created: ${createdCount}, Skipped: ${skippedCount})`);
+
         res.json({
             message: `Bulk upload completed. Created: ${createdCount}, Skipped: ${skippedCount}.`,
             createdCount,

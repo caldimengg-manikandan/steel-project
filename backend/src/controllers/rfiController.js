@@ -6,6 +6,7 @@ const RfiExtraction = require('../models/RfiExtraction');
 const SystemSettings = require('../models/SystemSettings');
 const { generateRfiLogExcel } = require('../services/rfiExcelService');
 const { runRfiExtraction } = require('../services/rfiExtractionService');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 // Handle PDF uploads for RFI extraction
 exports.uploadRfiDrawing = async (req, res) => {
@@ -338,6 +339,8 @@ exports.updateRfiResponse = async (req, res) => {
 
         await extraction.save();
 
+        await logActivity(getActorFromReq(req), 'RFI', `Updated response/remarks for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+
         res.json({ message: 'Response/Remarks saved.', rfi: extraction.rfis[idx] });
     } catch (err) {
         console.error('[RfiController] updateRfiResponse error:', err);
@@ -375,6 +378,8 @@ exports.updateRfiStatus = async (req, res) => {
             extraction.rfis[idx].closedOn = undefined;
         }
         await extraction.save();
+
+        await logActivity(getActorFromReq(req), 'RFI', `Updated status of RFI #${extraction.rfis[idx].rfiNumber || idx + 1} to "${extraction.rfis[idx].status}"`);
 
         res.json({ message: 'Status updated.', rfi: extraction.rfis[idx] });
     } catch (err) {
@@ -436,6 +441,8 @@ exports.deleteRfiExtraction = async (req, res) => {
                 try { fs.unlinkSync(p); } catch (_) {}
             }
         }
+
+        await logActivity(getActorFromReq(req), 'RFI', `Deleted RFI extraction "${doc.originalFileName || id}"`);
 
         res.json({ message: 'RFI extraction deleted successfully.' });
     } catch (error) {
@@ -526,6 +533,8 @@ exports.uploadRfiResponseAttachment = async (req, res) => {
         }
 
         await extraction.save();
+
+        await logActivity(getActorFromReq(req), 'RFI', `Uploaded response attachment "${req.file.originalname}" for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
 
         res.json({ 
             message: 'Attachment uploaded and RFI closed.', 
@@ -710,6 +719,8 @@ exports.deleteRfiResponseAttachment = async (req, res) => {
 
         await extraction.save();
 
+        await logActivity(getActorFromReq(req), 'RFI', `Deleted response attachment for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+
         res.json({
             message: 'Attachment deleted successfully.',
             rfi: extraction.rfis[idx]
@@ -781,6 +792,8 @@ exports.deleteRfiQuestion = async (req, res) => {
         // 2. Remove question from array
         extraction.rfis.splice(idx, 1);
         await extraction.save();
+
+        await logActivity(getActorFromReq(req), 'RFI', `Deleted RFI question #${rfi.rfiNumber || idx + 1}`);
 
         res.json({
             message: 'Question deleted successfully.',

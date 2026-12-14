@@ -32,6 +32,7 @@ const DeletedStoragePath = require('../models/DeletedStoragePath');
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 /**
  * Removes any DeletedStoragePath entries that match a newly uploaded path or its ancestor folders
@@ -528,6 +529,10 @@ exports.upload = async (req, res) => {
         const successCount = results.filter(r => r.status === 'saved').length;
         const failCount = results.filter(r => r.status === 'failed').length;
 
+        if (successCount > 0) {
+            await logActivity(getActorFromReq(req), 'Project Storage', `Uploaded ${successCount} file(s) to "${req.query.path || req.body?.path || 'root'}"`);
+        }
+
         res.status(failCount === results.length ? getErrorStatus(new Error(results[0]?.error || 'Upload failed')) : 201).json({
             message: `${successCount} file(s) saved, ${failCount} failed.`,
             results,
@@ -735,6 +740,8 @@ exports.remove = async (req, res) => {
         } catch (delPathErr) {
             console.warn('[FileGateway] Error saving DeletedStoragePath:', delPathErr.message);
         }
+
+        await logActivity(getActorFromReq(req), 'Project Storage', `Deleted "${deletedPath}"`);
 
         res.json({
             message: 'File deleted successfully.',

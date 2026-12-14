@@ -601,7 +601,13 @@ async function updateProject(req, res) {
     }
 
     await project.save();
-    await logActivity(getActorFromReq(req), 'Projects', `Updated project "${project.name}"`);
+    const updatedParts = [];
+    if (scopeOfWork !== undefined) updatedParts.push('SOW');
+    if (req.body.additionalScopeOfWork !== undefined) updatedParts.push('Additional SOW');
+    if (sequences !== undefined) updatedParts.push('Sequences');
+    if (status !== undefined) updatedParts.push(`Status (${project.status})`);
+    const detailText = updatedParts.length > 0 ? updatedParts.join(', ') : 'project details';
+    await logActivity(getActorFromReq(req), 'Projects', `Updated ${detailText} for "${project.name}"`);
     const projectWithStats = await attachProjectStats(project);
     res.json({ project: projectWithStats });
 }
@@ -829,6 +835,8 @@ async function assignUser(req, res) {
         console.error('Failed to create assignment notification:', err);
     }
 
+    await logActivity(getActorFromReq(req), 'Projects', `Assigned user "${user.username}" (${permission}) to project "${project.name}"`);
+
     res.json({ project });
 }
 
@@ -861,6 +869,7 @@ async function removeAssignment(req, res) {
     }
 
     await project.save({ validateModifiedOnly: true });
+    await logActivity(getActorFromReq(req), 'Projects', `Removed user "${user.username}" from project "${project.name}"`);
     res.json({ message: 'Assignment removed.', project });
 }
 
@@ -965,6 +974,8 @@ async function uploadCOR(req, res) {
         // cleanup file
         const fs = require('fs');
         if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+
+        await logActivity(getActorFromReq(req), 'Projects', `Uploaded COR Excel (${count} change order(s)) for "${project.name}"`);
 
         res.json({ message: `Success: ${count} change orders processed.` });
     } catch (error) {
@@ -1242,6 +1253,8 @@ async function uploadFolder(req, res) {
         }
     }
 
+    await logActivity(getActorFromReq(req), 'Projects', `Uploaded folder (${storedCount} files) to project "${project.name}"`);
+
     res.status(202).json({
         message: `${storedCount} file(s) stored on server. ${savedDocs.length} drawing(s) queued for extraction.${failedCount > 0 ? ` (${failedCount} files failed to store)` : ''}`,
         storedCount,
@@ -1320,6 +1333,8 @@ async function allocateUsers(req, res) {
 
     project.assignments = updatedAssignments;
     await project.save({ validateModifiedOnly: true });
+
+    await logActivity(getActorFromReq(req), 'Projects', `Updated team allocations (${updatedAssignments.length} member(s)) for project "${project.name}"`);
 
     if (newNotifications.length > 0) {
         try {
@@ -1590,6 +1605,8 @@ async function uploadHistoricalTransmittalDoc(req, res) {
         }
     }
 
+    await logActivity(getActorFromReq(req), 'Transmittals', `Uploaded historical Transmittal #${transmittalNumber} for "${project.name}"`);
+
     res.json({
         message: `Historical Transmittal #${transmittalNumber} saved successfully.${parsedDrawings.length > 0 ? ` Parsed and added ${parsedDrawings.length} drawing(s) to Drawing Log.` : ''}`,
         transmittal,
@@ -1607,6 +1624,8 @@ async function updateHistoricalBackfillStatus(req, res) {
     project.historicalBackfillCompleted = completed;
     project.historicalTransmittalsPending = !completed;
     await project.save({ validateModifiedOnly: true });
+
+    await logActivity(getActorFromReq(req), 'Projects', `Marked historical backfill as ${completed ? 'completed' : 'pending'} for "${project.name}"`);
 
     res.json({
         message: completed ? 'Historical backfill marked as completed.' : 'Historical backfill marked as pending.',

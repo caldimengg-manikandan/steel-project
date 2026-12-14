@@ -21,6 +21,7 @@ const Project = require('../models/Project');
 const { runExtractionPipeline } = require('../services/extractionService');
 const { getProjectExcelPath, generateProjectExcel } = require('../services/excelService');
 const SystemSettings = require('../models/SystemSettings');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 // ── Upload + Start Extraction ─────────────────────────────
 exports.uploadAndExtract = async (req, res) => {
@@ -284,6 +285,8 @@ exports.reprocess = async (req, res) => {
         extractedFields: null,
         extractionConfidence: 0,
     });
+
+    await logActivity(getActorFromReq(req), 'Drawings', `Reprocessed drawing "${doc.originalFileName || id}"`);
 
     res.json({ message: 'Reprocessing started.', status: 'queued' });
 
@@ -612,6 +615,8 @@ exports.deleteExtraction = async (req, res) => {
         try { fs.unlinkSync(doc.fileUrl); } catch (_) { }
     }
 
+    await logActivity(getActorFromReq(req), 'Drawings', `Deleted drawing extraction "${doc.originalFileName || id}"`);
+
     res.json({ message: 'Extraction deleted.' });
 };
 
@@ -642,6 +647,8 @@ exports.resolveDuplicate = async (req, res) => {
 
         doc.status = action === 'proceed' ? 'completed' : 'skipped';
         await doc.save();
+
+        await logActivity(getActorFromReq(req), 'Drawings', `Resolved duplicate drawing "${doc.originalFileName || id}" as ${action}`);
 
         res.json({ message: `Duplicate resolved as ${action}`, status: doc.status });
     } catch (err) {

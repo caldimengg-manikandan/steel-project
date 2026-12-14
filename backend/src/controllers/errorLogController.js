@@ -4,6 +4,7 @@ const exceljs = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { sendErrorLogNotification, sendErrorLogUpdateSummary } = require('../services/emailService');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 exports.getErrorLogs = async (req, res) => {
     try {
@@ -98,6 +99,8 @@ exports.saveErrorLogs = async (req, res) => {
                 console.error('[Email] Notification error:', err.message)
             );
         }
+
+        await logActivity(getActorFromReq(req), 'Error Log', `Saved ${logs.length} error log entry(s)`);
 
         res.json({ success: true });
     } catch (error) {

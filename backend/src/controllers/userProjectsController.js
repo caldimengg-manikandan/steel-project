@@ -15,6 +15,7 @@ const DrawingExtraction = require('../models/DrawingExtraction');
 const { attachProjectStats } = require('../services/projectStatsService');
 const { buildProjectQueryForUser } = require('../utils/projectAccessFilter');
 const { rebalanceSowPercentages } = require('../utils/sowCalculator');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 async function listMyProjects(req, res) {
     const userId = req.principal.id;
@@ -179,6 +180,8 @@ async function updateProjectSequences(req, res) {
         }
     }
     await project.save();
+
+    await logActivity(getActorFromReq(req), 'Projects', `Updated sequences/progress for project "${project.name}"`);
 
     const { attachProjectStats } = require('../services/projectStatsService');
     const projectWithStats = await attachProjectStats(project);

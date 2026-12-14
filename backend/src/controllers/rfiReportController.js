@@ -6,6 +6,7 @@ const SystemSettings = require('../models/SystemSettings');
 const exceljs = require('exceljs');
 const path = require('path');
 const fs = require('fs');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 exports.getRfiReports = async (req, res) => {
     try {
@@ -160,6 +161,8 @@ exports.saveReportDraft = async (req, res) => {
             );
         }
 
+        await logActivity(getActorFromReq(req), 'RFI Report', `Saved RFI report draft (Project ID: ${req.params.projectId})`);
+
         res.json({ success: true, report });
     } catch (error) {
         console.error('Error saving RFI report draft:', error);
@@ -187,6 +190,8 @@ exports.submitReport = async (req, res) => {
             );
         }
         
+        await logActivity(getActorFromReq(req), 'RFI Report', `Submitted RFI report (Project ID: ${req.params.projectId})`);
+
         res.json({ success: true, report });
     } catch (error) {
         console.error('Error submitting RFI report:', error);
@@ -198,6 +203,7 @@ exports.deleteReport = async (req, res) => {
     try {
         const { reportId } = req.params;
         await RfiReport.findByIdAndDelete(reportId);
+        await logActivity(getActorFromReq(req), 'RFI Report', `Deleted RFI report (ID: ${reportId})`);
         res.json({ success: true });
     } catch (error) {
         console.error('Error deleting RFI report:', error);

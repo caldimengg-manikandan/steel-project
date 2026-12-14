@@ -1,4 +1,5 @@
 const Team = require('../models/Team');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 
 exports.createTeam = async (req, res) => {
     try {
@@ -29,6 +30,8 @@ exports.createTeam = async (req, res) => {
         await team.populate('lead', 'username email displayName role project_manager assistant_project_manager');
         await team.populate('members', 'username email displayName role');
 
+        await logActivity(getActorFromReq(req), 'Teams', `Created team "${team.name}"`);
+
         res.status(201).json(team);
     } catch (error) {
         console.error('Error creating team:', error);
@@ -58,6 +61,7 @@ exports.deleteTeam = async (req, res) => {
         if (!team) {
             return res.status(404).json({ error: 'Team not found' });
         }
+        await logActivity(getActorFromReq(req), 'Teams', `Deleted team "${team.name}"`);
         res.json({ message: 'Team deleted successfully' });
     } catch (error) {
         console.error('Error deleting team:', error);
@@ -96,6 +100,8 @@ exports.updateTeam = async (req, res) => {
         await team.populate('assistant_project_manager', 'username email displayName role');
         await team.populate('lead', 'username email displayName role project_manager assistant_project_manager');
         await team.populate('members', 'username email displayName role');
+
+        await logActivity(getActorFromReq(req), 'Teams', `Updated team "${team.name}"`);
 
         res.json(team);
     } catch (error) {

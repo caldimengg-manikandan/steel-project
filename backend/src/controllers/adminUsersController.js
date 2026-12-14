@@ -307,6 +307,8 @@ async function bulkCreateUsers(req, res) {
             }
         }
 
+        await logActivity(getActorFromReq(req), 'Users', `Bulk uploaded users (Created: ${results.created}, Skipped: ${results.skipped})`);
+
         res.json({
             message: `Processed ${usersToCreate.length} rows. Created ${results.created} users, skipped ${results.skipped}.`,
             results

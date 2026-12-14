@@ -6,6 +6,7 @@ const SystemSettings = require('../models/SystemSettings');
 const DrawingExtraction = require('../models/DrawingExtraction');
 const ChangeOrder = require('../models/ChangeOrder');
 const { attachProjectStats } = require('../services/projectStatsService');
+const { logActivity, getActorFromReq } = require('../utils/logger');
 const mongoose = require('mongoose');
 const exceljs = require('exceljs');
 const path = require('path');
@@ -267,6 +268,8 @@ exports.saveReportDraft = async (req, res) => {
             );
         }
 
+        await logActivity(getActorFromReq(req), 'Weekly Progress', `Saved weekly progress report draft (Project ID: ${req.params.projectId})`);
+
         res.json({ success: true, report });
     } catch (error) {
         console.error('Error saving report draft:', error);
@@ -523,6 +526,7 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
             try {
                 const Project = require('../models/Project');
                 const { attachProjectStats } = require('../services/projectStatsService');
+const { logActivity, getActorFromReq } = require('../utils/logger');
                 const project = await Project.findById(projectId);
                 if (project) {
                     const statsArr = await attachProjectStats([project.toObject()]);
