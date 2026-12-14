@@ -709,14 +709,13 @@ export default function AdminProjects() {
         try {
             setActionLoading(true);
             setModalError('');
-            const today = form.creationDate || new Date().toISOString().split('T')[0];
             const preparedScopeOfWork = (form.scopeOfWork || []).map(s => ({
                 ...s,
-                approvalDate: s.approvalDate || today,
+                approvalDate: s.approvalDate || null,
                 fabricationDate: s.fabricationDate || null,
                 sequences: (s.sequences || []).map((seq: any) => ({
                     ...seq,
-                    approvalDate: seq.approvalDate || today,
+                    approvalDate: seq.approvalDate || null,
                     fabricationDate: seq.fabricationDate || null
                 }))
             }));
@@ -724,7 +723,7 @@ export default function AdminProjects() {
                 ? (preparedScopeOfWork || []).map((s: any) => ({
                     name: s.name,
                     status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
-                    approvalDate: s.sequences?.[0]?.approvalDate || s.approvalDate || today,
+                    approvalDate: s.sequences?.[0]?.approvalDate || s.approvalDate || null,
                     fabricationDate: s.sequences?.[0]?.fabricationDate || s.fabricationDate || null
                 }))
                 : (preparedScopeOfWork || []).flatMap(s => s.sequences || []);
