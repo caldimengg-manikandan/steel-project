@@ -1,7 +1,52 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMessage } from '../context/MessageContext';
 import { fetchRfiReports, fetchRfiReportDraft, saveRfiReportDraft, submitRfiReport, getRfiReportDownloadUrl } from '../services/rfiReportApi';
 import DateInput from './DateInput';
+
+function AutoTextarea({
+    value,
+    onChange,
+    disabled,
+    placeholder,
+}: {
+    value: string;
+    onChange: (val: string) => void;
+    disabled: boolean;
+    placeholder?: string;
+}) {
+    const ref = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${Math.max(el.scrollHeight, 38)}px`;
+    }, [value]);
+
+    return (
+        <textarea
+            ref={ref}
+            rows={1}
+            className="form-control"
+            style={{
+                padding: '6px 8px',
+                width: '100%',
+                minWidth: 240,
+                resize: 'vertical',
+                overflow: 'hidden',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                lineHeight: 1.4,
+                minHeight: 38,
+                background: disabled ? 'transparent' : undefined,
+            }}
+            value={value}
+            placeholder={placeholder}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+        />
+    );
+}
 
 interface RfiReportPanelProps {
     projectId: string;
@@ -323,10 +368,10 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                             </td>
                                             <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].sentDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...rfiData]; nd[idx].seqArea = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description || ''} onChange={e => { const nd = [...rfiData]; nd[idx].description = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.response || ''} onChange={e => { const nd = [...rfiData]; nd[idx].response = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><AutoTextarea value={row.description || ''} onChange={val => { const nd = [...rfiData]; nd[idx].description = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><AutoTextarea value={row.response || ''} onChange={val => { const nd = [...rfiData]; nd[idx].response = val; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].receivedDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks || ''} onChange={e => { const nd = [...rfiData]; nd[idx].remarks = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><AutoTextarea value={row.remarks || ''} onChange={val => { const nd = [...rfiData]; nd[idx].remarks = val; setRfiData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}
                                     {rfiData.length === 0 && (
@@ -380,10 +425,10 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                             </td>
                                             <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].sentDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].seqArea = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].description = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.response || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].response = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><AutoTextarea value={row.description || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].description = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><AutoTextarea value={row.response || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].response = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].receivedDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].remarks = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><AutoTextarea value={row.remarks || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].remarks = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}
                                     {cdrfiData.length === 0 && (
