@@ -18,6 +18,7 @@ const rfiReportSchema = new mongoose.Schema({
     },
     rfiData: [{
         isCustomRow: Boolean,
+        caldimSk: String,
         rfiNumber: String,
         questionNumber: String,
         clientRfiNumber: String,
@@ -27,6 +28,7 @@ const rfiReportSchema = new mongoose.Schema({
         seqArea: String,
         rfiType: String,
         description: String,
+        response: String,
         receivedDate: String,
         remarks: String
     }],
@@ -40,6 +42,7 @@ const rfiReportSchema = new mongoose.Schema({
         seqArea: String,
         cdrfiType: String,
         description: String,
+        response: String,
         receivedDate: String,
         remarks: String
     }],

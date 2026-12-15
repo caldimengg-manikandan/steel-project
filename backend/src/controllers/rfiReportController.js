@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const RfiReport = require('../models/RfiReport');
 const RfiExtraction = require('../models/RfiExtraction');
 const CdrfiExtraction = require('../models/CdrfiExtraction');
@@ -7,6 +8,84 @@ const exceljs = require('exceljs');
 const path = require('path');
 const fs = require('fs');
 const { logActivity, getActorFromReq } = require('../utils/logger');
+
+function extractSkFromFilename(filename) {
+    if (!filename) return '';
+    const m = filename.match(/SK[\s#\-_]*(\d+)/i);
+    return m ? `SK#${parseInt(m[1], 10)}` : '';
+}
+
+function formatIsoDate(val) {
+    if (!val) return '';
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
+        return val.split('T')[0];
+    }
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? String(val) : d.toISOString().split('T')[0];
+}
+
+function mapRfiExtractionsToRows(rfiExtractions) {
+    const rfis = [];
+    const seenRfiFiles = new Set();
+    rfiExtractions.forEach(ext => {
+        const fKey = (ext.originalFileName || String(ext._id)).toLowerCase().trim();
+        if (seenRfiFiles.has(fKey)) return;
+        seenRfiFiles.add(fKey);
+
+        const fallbackSk = extractSkFromFilename(ext.originalFileName);
+        const seqStr = Array.isArray(ext.sequences) ? ext.sequences.join(', ') : '';
+
+        if (ext.rfis && Array.isArray(ext.rfis)) {
+            ext.rfis.forEach(rfi => {
+                const rfiObj = typeof rfi.toObject === 'function' ? rfi.toObject() : rfi;
+                const caldimSk = (rfiObj.skNumber && rfiObj.skNumber.trim()) || fallbackSk || rfiObj.rfiNumber || '';
+                rfis.push({
+                    ...rfiObj,
+                    caldimSk,
+                    rfiNumber: caldimSk,
+                    clientRfiNumber: rfiObj.clientRfiNumber || '',
+                    status: (rfiObj.status || 'OPEN').toUpperCase(),
+                    priority: rfiObj.priority || '',
+                    sentDate: formatIsoDate(rfiObj.sentOn || ext.createdAt),
+                    seqArea: rfiObj.seqArea || seqStr,
+                    description: rfiObj.description || '',
+                    response: rfiObj.response || '',
+                    receivedDate: formatIsoDate(rfiObj.closedOn),
+                    remarks: rfiObj.remarks || '',
+                    originalFileName: ext.originalFileName,
+                });
+            });
+        }
+    });
+    return rfis;
+}
+
+function mapCdrfiExtractionsToRows(cdrfiExtractions) {
+    const cdrfis = [];
+    cdrfiExtractions.forEach(ext => {
+        const fallbackSk = extractSkFromFilename(ext.originalFileName);
+        const seqStr = Array.isArray(ext.sequences) ? ext.sequences.join(', ') : '';
+        if (ext.rfis && Array.isArray(ext.rfis)) {
+            ext.rfis.forEach(item => {
+                const obj = typeof item.toObject === 'function' ? item.toObject() : item;
+                cdrfis.push({
+                    caldimCdrfiNo: (obj.skNumber && obj.skNumber.trim()) || fallbackSk || obj.rfiNumber || '',
+                    clientCdrfiNo: obj.clientRfiNumber || '',
+                    status: (obj.status || 'OPEN').toUpperCase(),
+                    priority: obj.priority || '',
+                    sentDate: formatIsoDate(obj.sentOn || ext.createdAt),
+                    seqArea: obj.seqArea || seqStr,
+                    cdrfiType: '',
+                    description: obj.description || '',
+                    response: obj.response || '',
+                    receivedDate: formatIsoDate(obj.closedOn),
+                    remarks: obj.remarks || '',
+                });
+            });
+        }
+    });
+    return cdrfis;
+}
 
 exports.getRfiReports = async (req, res) => {
     try {
@@ -77,47 +156,8 @@ exports.getReportDraft = async (req, res) => {
         const rfiExtractions = rfisResult.status === 'fulfilled' ? rfisResult.value : [];
         const cdrfiExtractions = cdrfisResult.status === 'fulfilled' ? cdrfisResult.value : [];
         
-        const cdrfis = [];
-        cdrfiExtractions.forEach(ext => {
-            if (ext.rfis && Array.isArray(ext.rfis)) {
-                ext.rfis.forEach(item => {
-                    const sentStr = item.sentOn ? new Date(item.sentOn).toISOString().split('T')[0] : (ext.createdAt ? new Date(ext.createdAt).toISOString().split('T')[0] : '');
-                    const recvdStr = item.closedOn ? new Date(item.closedOn).toISOString().split('T')[0] : '';
-                    cdrfis.push({
-                        caldimCdrfiNo: item.skNumber || item.rfiNumber || '',
-                        clientCdrfiNo: item.clientRfiNumber || '',
-                        status: item.status || 'OPEN',
-                        priority: '',
-                        sentDate: sentStr,
-                        seqArea: Array.isArray(ext.sequences) ? ext.sequences.join(', ') : '',
-                        cdrfiType: '',
-                        description: item.description || '',
-                        receivedDate: recvdStr,
-                        remarks: item.remarks || (item.response ? `Response: ${item.response}` : '')
-                    });
-                });
-            }
-        });
-        
-        // Flatten RFIs from extractions (deduplicated by originalFileName)
-        const rfis = [];
-        const seenRfiFiles = new Set();
-        rfiExtractions.forEach(ext => {
-            const fKey = (ext.originalFileName || String(ext._id)).toLowerCase().trim();
-            if (seenRfiFiles.has(fKey)) return;
-            seenRfiFiles.add(fKey);
-
-            if (ext.rfis && Array.isArray(ext.rfis)) {
-                ext.rfis.forEach(rfi => {
-                    const rfiObj = typeof rfi.toObject === 'function' ? rfi.toObject() : rfi;
-                    rfis.push({
-                        ...rfiObj,
-                        originalFileName: ext.originalFileName,
-                        sentDate: ext.createdAt
-                    });
-                });
-            }
-        });
+        const cdrfis = mapCdrfiExtractionsToRows(cdrfiExtractions);
+        const rfis = mapRfiExtractionsToRows(rfiExtractions);
 
         res.json({
             success: true,
@@ -244,191 +284,127 @@ exports.downloadExcel = async (req, res) => {
 
             const rfiExtractions = rfisResult.status === 'fulfilled' ? rfisResult.value : [];
             const cdrfiExtractions = cdrfisResult.status === 'fulfilled' ? cdrfisResult.value : [];
-            
-            cdrfiExtractions.forEach(ext => {
-                if (ext.rfis && Array.isArray(ext.rfis)) {
-                    ext.rfis.forEach(item => {
-                        const sentStr = item.sentOn ? new Date(item.sentOn).toISOString().split('T')[0] : (ext.createdAt ? new Date(ext.createdAt).toISOString().split('T')[0] : '');
-                        const recvdStr = item.closedOn ? new Date(item.closedOn).toISOString().split('T')[0] : '';
-                        cdrfis.push({
-                            caldimCdrfiNo: item.skNumber || item.rfiNumber || '',
-                            clientCdrfiNo: item.clientRfiNumber || '',
-                            status: item.status || 'OPEN',
-                            priority: '',
-                            sentDate: sentStr,
-                            seqArea: Array.isArray(ext.sequences) ? ext.sequences.join(', ') : '',
-                            cdrfiType: '',
-                            description: item.description || '',
-                            receivedDate: recvdStr,
-                            remarks: item.remarks || (item.response ? `Response: ${item.response}` : '')
-                        });
-                    });
-                }
-            });
-            
-            rfiExtractions.forEach(ext => {
-                if (ext.rfis && Array.isArray(ext.rfis)) {
-                    ext.rfis.forEach(rfi => {
-                        rfis.push({
-                            id: rfi.rfiNumber || '',
-                            description: rfi.description || '',
-                            status: 'OPEN', // default
-                            originalFileName: ext.originalFileName,
-                            sentDate: ext.createdAt
-                        });
-                    });
-                }
-            });
+
+            cdrfis = mapCdrfiExtractionsToRows(cdrfiExtractions);
+            rfis = mapRfiExtractionsToRows(rfiExtractions);
         }
+
         const workbook = new exceljs.Workbook();
         const logoPath = path.join(__dirname, '../../../frontend/src/assets/excel_im/excel_img.png');
-        let logoImageIdRfi = null;
-        let logoImageIdCdrfi = null;
-        console.log('[DEBUG EXCEL] logoPath:', logoPath);
-        console.log('[DEBUG EXCEL] Exists:', fs.existsSync(logoPath));
-        if (fs.existsSync(logoPath)) {
-            const logoBuffer = fs.readFileSync(logoPath);
-            console.log('[DEBUG EXCEL] Buffer length:', logoBuffer.length);
-            logoImageIdRfi = workbook.addImage({
-                buffer: logoBuffer,
-                extension: 'png',
-            });
-            logoImageIdCdrfi = workbook.addImage({
-                buffer: logoBuffer,
-                extension: 'png',
-            });
-            console.log('[DEBUG EXCEL] Image IDs:', logoImageIdRfi, logoImageIdCdrfi);
-        }
-        
-        // RFI Sheet
-        const rfiSheet = workbook.addWorksheet('RFI LOG');
-        
-        // Fill first 4 rows with white background without vertically merging them
-        for (let r = 1; r <= 4; r++) {
-            const row = rfiSheet.getRow(r);
-            row.height = 20;
-            for (let c = 1; c <= 11; c++) {
-                row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+        const logoBuffer = fs.existsSync(logoPath) ? fs.readFileSync(logoPath) : null;
+
+        const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FF000000' } },
+            left: { style: 'thin', color: { argb: 'FF000000' } },
+            bottom: { style: 'thin', color: { argb: 'FF000000' } },
+            right: { style: 'thin', color: { argb: 'FF000000' } },
+        };
+
+        const buildTemplateSheet = (sheetName, headers, rowsData, colWidths) => {
+            const sheet = workbook.addWorksheet(sheetName);
+            const totalCols = headers.length;
+
+            // Row 1: White logo banner matching attached template
+            const logoRow = sheet.getRow(1);
+            logoRow.height = 55;
+            for (let c = 1; c <= totalCols; c++) {
+                logoRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
             }
-        }
+            sheet.mergeCells(1, 1, 1, totalCols);
 
-        if (logoImageIdRfi !== null) {
-            rfiSheet.addImage(logoImageIdRfi, {
-                tl: { col: 3, row: 0 },
-                br: { col: 9, row: 4 }
+            if (logoBuffer) {
+                const imgId = workbook.addImage({ buffer: logoBuffer, extension: 'png' });
+                sheet.addImage(imgId, {
+                    tl: { col: 3.1, row: 0.1 },
+                    ext: { width: 320, height: 48 },
+                });
+            }
+
+            // Row 2: Dark navy header row
+            const headerRow = sheet.getRow(2);
+            headerRow.height = 24;
+            headers.forEach((h, idx) => {
+                const cell = headerRow.getCell(idx + 1);
+                cell.value = h;
+                cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                cell.border = thinBorder;
+                sheet.getColumn(idx + 1).width = colWidths[idx];
             });
-            // Merge all top cells to create a completely plain background banner
-            rfiSheet.mergeCells('A1:Z4');
-            // Fill the merged area with solid white to ensure no gridlines are shown at all
-            rfiSheet.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
-        }
 
-        rfiSheet.mergeCells('A5:K5');
-        const rfiTitle = rfiSheet.getCell('A5');
-        rfiTitle.value = 'RFI LOG';
-        rfiTitle.alignment = { vertical: 'middle', horizontal: 'center' };
-        rfiTitle.font = { size: 16, bold: true, color: { argb: 'FF0070C0' } };
-        
-        const rfiHeaderRow = rfiSheet.getRow(6);
-        rfiHeaderRow.values = ['S.NO', 'RFI #', 'CLIENT RFI #', 'STATUS', 'PRIORITY', 'SENT DATE', 'SEQ/AREA', 'RFI TYPE', 'DESCRIPTION', 'RECVD DATE', 'REMARKS'];
-        rfiHeaderRow.height = 30;
-        rfiHeaderRow.eachCell((cell, colNumber) => {
-            cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
-            cell.alignment = { vertical: 'middle', horizontal: 'center' };
-            cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-            const widths = [8, 15, 15, 12, 12, 15, 15, 15, 50, 15, 30];
-            rfiSheet.getColumn(colNumber).width = widths[colNumber - 1];
-        });
-        
-        rfis.forEach((rfi, idx) => {
-            const row = rfiSheet.addRow([
-                idx + 1,
-                rfi.rfiNumber || rfi.id || '',
+            // Row 3+: Data rows
+            rowsData.forEach(vals => {
+                const row = sheet.addRow(vals);
+                row.eachCell({ includeEmpty: true }, (cell, colNum) => {
+                    cell.font = { size: 10 };
+                    cell.alignment = {
+                        vertical: 'middle',
+                        horizontal: (colNum === 7 || colNum === 8 || colNum === 10) ? 'left' : 'center',
+                        wrapText: true,
+                    };
+                    cell.border = thinBorder;
+
+                    // Column 3 = STATUS
+                    if (colNum === 3) {
+                        const statusVal = String(cell.value || '').trim().toUpperCase();
+                        if (statusVal === 'OPEN') {
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDC2626' } };
+                            cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+                        } else if (statusVal === 'CLOSED' || statusVal === 'CLOSE') {
+                            cell.value = 'CLOSED';
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16A34A' } };
+                            cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+                        }
+                    }
+
+                    // Column 8 = RESPONSE
+                    if (colNum === 8 && String(cell.value || '').trim().toUpperCase() === 'CONFIRMED') {
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+                        cell.font = { bold: true, size: 10, color: { argb: 'FFFF0000' } };
+                        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                    }
+                });
+            });
+
+            sheet.views = [{ state: 'frozen', ySplit: 2, activeCell: 'A3' }];
+        };
+
+        buildTemplateSheet(
+            'RFI LOG',
+            ['CALDIM SK', 'CLIENT RFI', 'STATUS', 'PRIORITY', 'SENT DATE', 'SEQ/AREA', 'DESCRIPTION', 'RESPONSE', 'RECEIVED DATE', 'REMARKS'],
+            rfis.map(rfi => [
+                rfi.caldimSk || rfi.skNumber || rfi.rfiNumber || rfi.id || '',
                 rfi.clientRfiNumber || '',
-                rfi.status || '',
+                (rfi.status || 'OPEN').toUpperCase(),
                 rfi.priority || '',
-                rfi.sentDate || '',
+                formatIsoDate(rfi.sentDate || rfi.sentOn),
                 rfi.seqArea || '',
-                rfi.rfiType || '',
                 rfi.description || '',
-                rfi.receivedDate || '',
-                rfi.remarks || ''
-            ]);
-            row.eachCell(cell => {
-                cell.alignment = { vertical: 'middle', wrapText: true };
-                cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-            });
-        });
-        
-        rfiSheet.views = [
-            { state: 'normal', activeCell: 'A6' }
-        ];
-        
-        // CDRFI Sheet
-        const cdrfiSheet = workbook.addWorksheet('CDRFI LOG');
-        
-        // Fill first 4 rows with white background without vertically merging them
-        for (let r = 1; r <= 4; r++) {
-            const row = cdrfiSheet.getRow(r);
-            row.height = 20;
-            for (let c = 1; c <= 11; c++) {
-                row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
-            }
-        }
+                rfi.response || '',
+                formatIsoDate(rfi.receivedDate || rfi.closedOn),
+                rfi.remarks || '',
+            ]),
+            [14, 16, 12, 12, 14, 18, 48, 36, 15, 28]
+        );
 
-        if (logoImageIdCdrfi !== null) {
-            cdrfiSheet.addImage(logoImageIdCdrfi, {
-                tl: { col: 3, row: 0 },
-                br: { col: 9, row: 4 }
-            });
-            // Merge all top cells to create a completely plain background banner
-            cdrfiSheet.mergeCells('A1:Z4');
-            // Fill the merged area with solid white to ensure no gridlines are shown at all
-            cdrfiSheet.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
-        }
-
-        cdrfiSheet.mergeCells('A5:K5');
-        const cdrfiTitle = cdrfiSheet.getCell('A5');
-        cdrfiTitle.value = 'CDRFI LOG';
-        cdrfiTitle.alignment = { vertical: 'middle', horizontal: 'center' };
-        cdrfiTitle.font = { size: 16, bold: true, color: { argb: 'FF0070C0' } };
-        
-        const cdrfiHeaderRow = cdrfiSheet.getRow(6);
-        cdrfiHeaderRow.values = ['S.NO', 'CALDIM CDRFI #', 'CLIENT CDRFI #', 'STATUS', 'PRIORITY', 'SENT DATE', 'SEQ/AREA', 'CDRFI TYPE', 'DESCRIPTION', 'RECVD DATE', 'REMARKS'];
-        cdrfiHeaderRow.height = 30;
-        cdrfiHeaderRow.eachCell((cell, colNumber) => {
-            cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
-            cell.alignment = { vertical: 'middle', horizontal: 'center' };
-            cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-            const widths = [8, 18, 18, 12, 12, 15, 15, 15, 50, 15, 30];
-            cdrfiSheet.getColumn(colNumber).width = widths[colNumber - 1];
-        });
-        
-        cdrfis.forEach((cdrfi, idx) => {
-            const row = cdrfiSheet.addRow([
-                idx + 1,
-                cdrfi.caldimCdrfiNo || cdrfi.id || '',
-                cdrfi.clientCdrfiNo || '',
-                cdrfi.status || '',
+        buildTemplateSheet(
+            'CDRFI LOG',
+            ['CALDIM CDRFI', 'CLIENT CDRFI', 'STATUS', 'PRIORITY', 'SENT DATE', 'SEQ/AREA', 'DESCRIPTION', 'RESPONSE', 'RECEIVED DATE', 'REMARKS'],
+            cdrfis.map(cdrfi => [
+                cdrfi.caldimCdrfiNo || cdrfi.skNumber || cdrfi.id || '',
+                cdrfi.clientCdrfiNo || cdrfi.clientRfiNumber || '',
+                (cdrfi.status || 'OPEN').toUpperCase(),
                 cdrfi.priority || '',
-                cdrfi.sentDate || '',
+                formatIsoDate(cdrfi.sentDate || cdrfi.sentOn),
                 cdrfi.seqArea || '',
-                cdrfi.cdrfiType || '',
                 cdrfi.description || '',
-                cdrfi.receivedDate || '',
-                cdrfi.remarks || ''
-            ]);
-            row.eachCell(cell => {
-                cell.alignment = { vertical: 'middle', wrapText: true };
-                cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-            });
-        });
-
-        cdrfiSheet.views = [
-            { state: 'normal', activeCell: 'A6' }
-        ];
+                cdrfi.response || '',
+                formatIsoDate(cdrfi.receivedDate || cdrfi.closedOn),
+                cdrfi.remarks || '',
+            ]),
+            [16, 16, 12, 12, 14, 18, 48, 36, 15, 28]
+        );
 
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="RFI_Log_${project.name}.xlsx"`);

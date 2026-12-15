@@ -90,16 +90,16 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
 
                 const mapRfi = (r: any) => ({
                     isCustomRow: false,
-                    rfiNumber: r.skNumber || r.rfiNumber || '',
-                    questionNumber: r.questionNumber || r.rfiNumber || '',
+                    caldimSk: r.caldimSk || r.skNumber || r.rfiNumber || '',
+                    rfiNumber: r.caldimSk || r.skNumber || r.rfiNumber || '',
                     clientRfiNumber: r.clientRfiNumber || '',
-                    status: r.status || 'OPEN',
+                    status: (r.status || 'OPEN').toUpperCase(),
                     priority: r.priority || '',
-                    description: r.question || r.description || '',
-                    sentDate: formatIsoDate(r.sentDate),
+                    sentDate: formatIsoDate(r.sentDate || r.sentOn),
                     seqArea: r.seqArea || '',
-                    rfiType: r.rfiType || '',
-                    receivedDate: formatIsoDate(r.receivedDate),
+                    description: r.question || r.description || '',
+                    response: r.response || '',
+                    receivedDate: formatIsoDate(r.receivedDate || r.closedOn),
                     remarks: r.remarks || ''
                 });
 
@@ -107,23 +107,23 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                     isCustomRow: false,
                     caldimCdrfiNo: c.caldimCdrfiNo || c.skNumber || c.rfiNumber || c.id || '',
                     clientCdrfiNo: c.clientCdrfiNo || c.clientRfiNumber || '',
-                    status: c.status || 'OPEN',
+                    status: (c.status || 'OPEN').toUpperCase(),
                     priority: c.priority || '',
-                    sentDate: formatIsoDate(c.sentDate),
+                    sentDate: formatIsoDate(c.sentDate || c.sentOn),
                     seqArea: c.seqArea || '',
-                    cdrfiType: c.cdrfiType || '',
                     description: c.description || '',
-                    receivedDate: formatIsoDate(c.receivedDate),
+                    response: c.response || '',
+                    receivedDate: formatIsoDate(c.receivedDate || c.closedOn),
                     remarks: c.remarks || ''
                 });
 
-                let savedRfis = res.report.rfiData || [];
+                let savedRfis = (res.report.rfiData || []).map(mapRfi);
                 if (savedRfis.length === 0 && res.autoFetch && res.autoFetch.rfis && res.autoFetch.rfis.length > 0) {
                     savedRfis = res.autoFetch.rfis.map(mapRfi);
                 }
                 setRfiData(savedRfis);
 
-                let savedCdrfis = res.report.cdrfiData || [];
+                let savedCdrfis = (res.report.cdrfiData || []).map(mapCdrfi);
                 if (savedCdrfis.length === 0 && res.autoFetch && res.autoFetch.cdrfis && res.autoFetch.cdrfis.length > 0) {
                     savedCdrfis = res.autoFetch.cdrfis.map(mapCdrfi);
                 }
@@ -142,16 +142,16 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
 
                 const initialRfis = (res.autoFetch.rfis || []).map((r: any) => ({
                     isCustomRow: false,
-                    rfiNumber: r.skNumber || r.rfiNumber || '',
-                    questionNumber: r.questionNumber || r.rfiNumber || '',
+                    caldimSk: r.caldimSk || r.skNumber || r.rfiNumber || '',
+                    rfiNumber: r.caldimSk || r.skNumber || r.rfiNumber || '',
                     clientRfiNumber: r.clientRfiNumber || '',
-                    status: r.status || 'OPEN',
+                    status: (r.status || 'OPEN').toUpperCase(),
                     priority: r.priority || '',
-                    description: r.question || r.description || '',
-                    sentDate: formatIsoDate(r.sentDate),
+                    sentDate: formatIsoDate(r.sentDate || r.sentOn),
                     seqArea: r.seqArea || '',
-                    rfiType: r.rfiType || '',
-                    receivedDate: formatIsoDate(r.receivedDate),
+                    description: r.question || r.description || '',
+                    response: r.response || '',
+                    receivedDate: formatIsoDate(r.receivedDate || r.closedOn),
                     remarks: r.remarks || ''
                 }));
                 setRfiData(initialRfis);
@@ -160,13 +160,13 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                     isCustomRow: false,
                     caldimCdrfiNo: c.caldimCdrfiNo || c.skNumber || c.rfiNumber || c.id || '',
                     clientCdrfiNo: c.clientCdrfiNo || c.clientRfiNumber || '',
-                    status: c.status || 'OPEN',
+                    status: (c.status || 'OPEN').toUpperCase(),
                     priority: c.priority || '',
-                    sentDate: formatIsoDate(c.sentDate),
+                    sentDate: formatIsoDate(c.sentDate || c.sentOn),
                     seqArea: c.seqArea || '',
-                    cdrfiType: c.cdrfiType || '',
                     description: c.description || '',
-                    receivedDate: formatIsoDate(c.receivedDate),
+                    response: c.response || '',
+                    receivedDate: formatIsoDate(c.receivedDate || c.closedOn),
                     remarks: c.remarks || ''
                 }));
                 setCdrfiData(initialCdrfis);
@@ -290,58 +290,54 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 <table className="excel-table" style={{ width: '100%', minWidth: 'max-content', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr>
-                                        <th style={{ width: 50, minWidth: 50, position: 'sticky', left: 0, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>S.NO</th>
-                                        <th style={{ width: 120, minWidth: 120, position: 'sticky', left: 50, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>RFI #</th>
-                                        <th style={{ width: 120, minWidth: 120, position: 'sticky', left: 170, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>QUESTION NUMBER</th>
-                                        <th style={{ width: 120, minWidth: 120, position: 'sticky', left: 290, zIndex: 10, background: 'var(--color-bg-card, #1e2533)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>CLIENT RFI #</th>
+                                        <th style={{ width: 130, minWidth: 130, position: 'sticky', left: 0, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>CALDIM SK</th>
+                                        <th style={{ width: 130, minWidth: 130, position: 'sticky', left: 130, zIndex: 10, background: 'var(--color-bg-card, #1e2533)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>CLIENT RFI</th>
                                         <th style={{ minWidth: 110 }}>STATUS</th>
                                         <th style={{ minWidth: 110 }}>PRIORITY</th>
                                         <th style={{ minWidth: 130 }}>SENT DATE</th>
-                                        <th style={{ minWidth: 100 }}>SEQ/AREA</th>
-                                        <th style={{ minWidth: 100 }}>RFI TYPE</th>
-                                        <th style={{ minWidth: 250 }}>DESCRIPTION</th>
-                                        <th style={{ minWidth: 130 }}>RECVD DATE</th>
-                                        <th style={{ minWidth: 150 }}>REMARKS</th>
+                                        <th style={{ minWidth: 120 }}>SEQ/AREA</th>
+                                        <th style={{ minWidth: 260 }}>DESCRIPTION</th>
+                                        <th style={{ minWidth: 220 }}>RESPONSE</th>
+                                        <th style={{ minWidth: 130 }}>RECEIVED DATE</th>
+                                        <th style={{ minWidth: 180 }}>REMARKS</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {rfiData.map((row, idx) => (
                                         <tr key={idx}>
-                                            <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={idx + 1} disabled /></td>
-                                            <td style={{ position: 'sticky', left: 50, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.rfiNumber} onChange={e => { const nd = [...rfiData]; nd[idx].rfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td style={{ position: 'sticky', left: 170, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.questionNumber} onChange={e => { const nd = [...rfiData]; nd[idx].questionNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td style={{ position: 'sticky', left: 290, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientRfiNumber} onChange={e => { const nd = [...rfiData]; nd[idx].clientRfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimSk || row.rfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].caldimSk = e.target.value; nd[idx].rfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td style={{ position: 'sticky', left: 130, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientRfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].clientRfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status} onChange={e => { const nd = [...rfiData]; nd[idx].status = e.target.value; setRfiData(nd); }} disabled={!editMode}>
+                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status || 'OPEN'} onChange={e => { const nd = [...rfiData]; nd[idx].status = e.target.value; setRfiData(nd); }} disabled={!editMode}>
                                                     <option value="OPEN">OPEN</option>
                                                     <option value="CLOSED">CLOSED</option>
                                                 </select>
                                             </td>
                                             <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority} onChange={e => { const nd = [...rfiData]; nd[idx].priority = e.target.value; setRfiData(nd); }} disabled={!editMode}>
+                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority || ''} onChange={e => { const nd = [...rfiData]; nd[idx].priority = e.target.value; setRfiData(nd); }} disabled={!editMode}>
                                                     <option value="">—</option>
                                                     <option value="High">High</option>
                                                     <option value="Medium">Medium</option>
                                                     <option value="Low">Low</option>
                                                 </select>
                                             </td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate} onChange={val => { const nd = [...rfiData]; nd[idx].sentDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea} onChange={e => { const nd = [...rfiData]; nd[idx].seqArea = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.rfiType} onChange={e => { const nd = [...rfiData]; nd[idx].rfiType = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description} onChange={e => { const nd = [...rfiData]; nd[idx].description = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate} onChange={val => { const nd = [...rfiData]; nd[idx].receivedDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks} onChange={e => { const nd = [...rfiData]; nd[idx].remarks = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].sentDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...rfiData]; nd[idx].seqArea = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description || ''} onChange={e => { const nd = [...rfiData]; nd[idx].description = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.response || ''} onChange={e => { const nd = [...rfiData]; nd[idx].response = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].receivedDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks || ''} onChange={e => { const nd = [...rfiData]; nd[idx].remarks = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}
                                     {rfiData.length === 0 && (
                                         <tr>
-                                            <td colSpan={11} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-muted)' }}>No RFIs found. Add a custom row below.</td>
+                                            <td colSpan={10} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-muted)' }}>No RFIs found. Add a custom row below.</td>
                                         </tr>
                                     )}
                                 </tbody>
                             </table>
                         </div>
-                        {canEdit && <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setRfiData([...rfiData, { isCustomRow: true, rfiNumber: '', questionNumber: '', clientRfiNumber: '', status: '', priority: '', sentDate: '', seqArea: '', rfiType: '', description: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom RFI</button></div>}
+                        {canEdit && <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setRfiData([...rfiData, { isCustomRow: true, caldimSk: '', rfiNumber: '', clientRfiNumber: '', status: 'OPEN', priority: '', sentDate: '', seqArea: '', description: '', response: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom RFI</button></div>}
                         </>
                     )}
 
@@ -351,56 +347,54 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 <table className="excel-table" style={{ width: '100%', minWidth: 'max-content', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr>
-                                        <th style={{ width: 50, minWidth: 50, position: 'sticky', left: 0, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>S.NO</th>
-                                        <th style={{ width: 140, minWidth: 140, position: 'sticky', left: 50, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>CALDIM CDRFI #</th>
-                                        <th style={{ width: 140, minWidth: 140, position: 'sticky', left: 190, zIndex: 10, background: 'var(--color-bg-card, #1e2533)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>CLIENT CDRFI #</th>
+                                        <th style={{ width: 140, minWidth: 140, position: 'sticky', left: 0, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>CALDIM CDRFI</th>
+                                        <th style={{ width: 140, minWidth: 140, position: 'sticky', left: 140, zIndex: 10, background: 'var(--color-bg-card, #1e2533)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>CLIENT CDRFI</th>
                                         <th style={{ minWidth: 110 }}>STATUS</th>
                                         <th style={{ minWidth: 110 }}>PRIORITY</th>
                                         <th style={{ minWidth: 130 }}>SENT DATE</th>
-                                        <th style={{ minWidth: 100 }}>SEQ/AREA</th>
-                                        <th style={{ minWidth: 100 }}>CDRFI TYPE</th>
-                                        <th style={{ minWidth: 250 }}>DESCRIPTION</th>
-                                        <th style={{ minWidth: 130 }}>RECVD DATE</th>
-                                        <th style={{ minWidth: 150 }}>REMARKS</th>
+                                        <th style={{ minWidth: 120 }}>SEQ/AREA</th>
+                                        <th style={{ minWidth: 260 }}>DESCRIPTION</th>
+                                        <th style={{ minWidth: 220 }}>RESPONSE</th>
+                                        <th style={{ minWidth: 130 }}>RECEIVED DATE</th>
+                                        <th style={{ minWidth: 180 }}>REMARKS</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {cdrfiData.map((row, idx) => (
                                         <tr key={idx}>
-                                            <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={idx + 1} disabled /></td>
-                                            <td style={{ position: 'sticky', left: 50, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimCdrfiNo} onChange={e => { const nd = [...cdrfiData]; nd[idx].caldimCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td style={{ position: 'sticky', left: 190, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientCdrfiNo} onChange={e => { const nd = [...cdrfiData]; nd[idx].clientCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].caldimCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td style={{ position: 'sticky', left: 140, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].clientCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status} onChange={e => { const nd = [...cdrfiData]; nd[idx].status = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
+                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status || 'OPEN'} onChange={e => { const nd = [...cdrfiData]; nd[idx].status = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
                                                     <option value="OPEN">OPEN</option>
                                                     <option value="CLOSED">CLOSED</option>
                                                 </select>
                                             </td>
                                             <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority} onChange={e => { const nd = [...cdrfiData]; nd[idx].priority = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
+                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].priority = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
                                                     <option value="">—</option>
                                                     <option value="High">High</option>
                                                     <option value="Medium">Medium</option>
                                                     <option value="Low">Low</option>
                                                 </select>
                                             </td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate} onChange={val => { const nd = [...cdrfiData]; nd[idx].sentDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea} onChange={e => { const nd = [...cdrfiData]; nd[idx].seqArea = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.cdrfiType} onChange={e => { const nd = [...cdrfiData]; nd[idx].cdrfiType = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description} onChange={e => { const nd = [...cdrfiData]; nd[idx].description = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate} onChange={val => { const nd = [...cdrfiData]; nd[idx].receivedDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks} onChange={e => { const nd = [...cdrfiData]; nd[idx].remarks = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].sentDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].seqArea = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.description || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].description = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.response || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].response = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].receivedDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.remarks || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].remarks = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                         </tr>
                                     ))}
                                     {cdrfiData.length === 0 && (
                                         <tr>
-                                            <td colSpan={11} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-muted)' }}>No CDRFIs found. Add a custom row below.</td>
+                                            <td colSpan={10} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-muted)' }}>No CDRFIs found. Add a custom row below.</td>
                                         </tr>
                                     )}
                                 </tbody>
                             </table>
                         </div>
-                        {canEdit && <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setCdrfiData([...cdrfiData, { isCustomRow: true, caldimCdrfiNo: '', clientCdrfiNo: '', status: '', priority: '', sentDate: '', seqArea: '', cdrfiType: '', description: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom CDRFI</button></div>}
+                        {canEdit && <div style={{ margin: 16, marginTop: 16 }}><button className="btn btn-primary btn-sm" onClick={() => { setCdrfiData([...cdrfiData, { isCustomRow: true, caldimCdrfiNo: '', clientCdrfiNo: '', status: 'OPEN', priority: '', sentDate: '', seqArea: '', description: '', response: '', receivedDate: '', remarks: '' }]); if (!editMode) { setEditMode(true); if (onModeChange) onModeChange('edit'); } }}>+ Add Custom CDRFI</button></div>}
                         </>
                     )}
                 </div>

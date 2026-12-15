@@ -103,11 +103,12 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
         }
     }
 
-    // ── Flatten all RFIs & Check for Client RFI Numbers ───────
+    // ── Flatten all RFIs ───────────────────────────────────────
     let allRfis = [];
     rfiExtractions.forEach(doc => {
         const docSkNumber = extractSkFromFilename(doc.originalFileName);
-        doc.rfis.forEach((rfi, idx) => {
+        const seqStr = Array.isArray(doc.sequences) ? doc.sequences.join(', ') : '';
+        (doc.rfis || []).forEach((rfi, idx) => {
             const compStatus = (rfi.status || 'OPEN').toUpperCase();
             if (filterStatus && compStatus !== filterStatus.toUpperCase()) return;
 
@@ -116,7 +117,8 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
                 ...rfi,
                 refDrawing: rfi.refDrawing || doc.originalFileName,
                 skNumber: computedSk,
-                sentOn: rfi.sentOn || doc.sentOn || '',
+                sentOn: rfi.sentOn || doc.sentOn || doc.createdAt || '',
+                seqArea: rfi.seqArea || seqStr,
                 fileUrl: doc.fileUrl,
                 storageGatewayPath: doc.storageGatewayPath,
                 projectId: doc.projectId,
@@ -126,27 +128,25 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
         });
     });
 
-    const hasClientRfiNo = allRfis.some(r => r.clientRfiNumber && r.clientRfiNumber.trim().length > 0);
-    const TOTAL_COLS = hasClientRfiNo ? 10 : 9;
+    const COL_HEADERS = [
+        'CALDIM SK',
+        'CLIENT RFI',
+        'STATUS',
+        'PRIORITY',
+        'SENT DATE',
+        'SEQ/AREA',
+        'DESCRIPTION',
+        'RESPONSE',
+        'RECEIVED DATE',
+        'REMARKS',
+    ];
+    const TOTAL_COLS = COL_HEADERS.length;
 
     // ── Column widths ─────────────────────────────────────────
-    sheet.getColumn(1).width = 8;    // S.NO
-    sheet.getColumn(2).width = 14;   // Sent On
-    sheet.getColumn(3).width = 12;   // SK #
-    sheet.getColumn(4).width = 22;   // Ref. Drawing
-    sheet.getColumn(5).width = 60;   // Description
-    if (hasClientRfiNo) {
-        sheet.getColumn(6).width = 20;   // CLIENT RFI NUMBER
-        sheet.getColumn(7).width = 38;   // Response
-        sheet.getColumn(8).width = 12;   // Status
-        sheet.getColumn(9).width = 14;   // Closed on
-        sheet.getColumn(10).width = 30;  // Remarks
-    } else {
-        sheet.getColumn(6).width = 38;   // Response
-        sheet.getColumn(7).width = 12;   // Status
-        sheet.getColumn(8).width = 14;   // Closed on
-        sheet.getColumn(9).width = 30;   // Remarks
-    }
+    const colWidths = [14, 16, 12, 12, 14, 18, 48, 36, 15, 28];
+    colWidths.forEach((w, idx) => {
+        sheet.getColumn(idx + 1).width = w;
+    });
 
     const commonBorder = {
         top: { style: 'thin', color: { argb: 'FF000000' } },
@@ -156,151 +156,84 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
     };
 
     // ════════════════════════════════════════════════════════
-    // ROW 1 — Logo (spans all columns)
+    // ROW 1 — Logo (white background, centered across all columns)
     // ════════════════════════════════════════════════════════
     const logoRow = sheet.getRow(1);
-    logoRow.height = 55; // enough height to display the logo clearly
+    logoRow.height = 55;
 
-    // Fill logo row cells with white background
     for (let c = 1; c <= TOTAL_COLS; c++) {
         const cell = logoRow.getCell(c);
         cell.style = {
             fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } },
-            border: commonBorder,
         };
     }
     sheet.mergeCells(1, 1, 1, TOTAL_COLS);
 
-    // Embed logo if the file exists
     try {
         const rawLogo = projectDetails?.logoPath || '';
-        const finalLogo = rawLogo ? path.join(__dirname, '../../', rawLogo.replace(/^\//, '')) : LOGO_DEFAULT;
-        if (fs.existsSync(finalLogo)) {
+        const customLogo = rawLogo ? path.join(__dirname, '../../', rawLogo.replace(/^\//, '')) : '';
+        const logoToUse = (customLogo && fs.existsSync(customLogo)) ? customLogo : LOGO_DEFAULT;
+        if (fs.existsSync(logoToUse)) {
+            const logoBuffer = fs.readFileSync(logoToUse);
+            const ext = path.extname(logoToUse).toLowerCase().replace('.', '') === 'jpg' ? 'jpeg' : 'png';
             const logoImageId = workbook.addImage({
-                filename: finalLogo,
-                extension: 'png',
+                buffer: logoBuffer,
+                extension: ext === 'jpeg' ? 'jpeg' : 'png',
             });
             sheet.addImage(logoImageId, {
-                tl: { col: 0, row: 0 },
-                ext: { width: 350, height: 50 }
+                tl: { col: 3.1, row: 0.1 },
+                ext: { width: 320, height: 48 }
             });
         }
     } catch (e) { console.error('[RfiExcel] Logo error:', e.message); }
 
     // ════════════════════════════════════════════════════════
-    // ROW 2 — "RFI LOG" title (centered, dark navy)
+    // ROW 2 — Column headers (dark navy #1F4E78, white bold text)
     // ════════════════════════════════════════════════════════
-    const titleRow = sheet.getRow(2);
-    titleRow.height = 22;
-    titleRow.getCell(1).value = 'RFI LOG';
-    titleRow.getCell(1).style = {
-        font: { bold: true, size: 13, color: { argb: 'FFFFFFFF' } },
-        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2F5A' } },
-        alignment: { vertical: 'middle', horizontal: 'center' },
-        border: commonBorder,
-    };
-    sheet.mergeCells(2, 1, 2, TOTAL_COLS);
-    // apply border to all merged cells in row 2
-    for (let c = 2; c <= TOTAL_COLS; c++) {
-        titleRow.getCell(c).style = {
-            fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2F5A' } },
-            border: commonBorder,
-        };
-    }
-
-    // ════════════════════════════════════════════════════════
-    // ROW 3 — Info banner: CUSTOMER | PROJECT NAME | PROJECT NO | Updated on
-    // ════════════════════════════════════════════════════════
-    const infoRow = sheet.getRow(3);
-    infoRow.height = 24;
-
-    const infoCellStyle = {
-        font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
-        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2F5A' } },
-        alignment: { vertical: 'middle', horizontal: 'center' },
-        border: commonBorder,
-    };
-
-    infoRow.getCell(1).value = `CUSTOMER: ${clientName.toUpperCase()}`;
-    infoRow.getCell(1).style = infoCellStyle;
-    sheet.mergeCells(3, 1, 3, 2);
-
-    infoRow.getCell(3).value = `PROJECT NAME: ${projectName.toUpperCase()}`;
-    infoRow.getCell(3).style = infoCellStyle;
-    sheet.mergeCells(3, 3, 3, 4);
-
-    infoRow.getCell(5).value = `PROJECT NO: ${projectNo || '-'}`;
-    infoRow.getCell(5).style = infoCellStyle;
-
-    infoRow.getCell(6).value = `Updated on: ${updatedOn}`;
-    infoRow.getCell(6).style = infoCellStyle;
-    sheet.mergeCells(3, 6, 3, TOTAL_COLS);
-
-    // ensure all merged cells in row 3 have border
-    for (let c = 1; c <= TOTAL_COLS; c++) {
-        if (!infoRow.getCell(c).style || !infoRow.getCell(c).style.border) {
-            infoRow.getCell(c).border = commonBorder;
-        }
-    }
-
-    // ════════════════════════════════════════════════════════
-    // ROW 4 — Column headers
-    const COL_HEADERS = ['S.NO', 'Sent On', 'SK #', 'Ref. Drawing', 'Description'];
-    if (hasClientRfiNo) COL_HEADERS.push('CLIENT RFI NUMBER');
-    COL_HEADERS.push('Response', 'Status', 'Closed on', 'Remarks');
-
     const colHeaderStyle = {
-        font: { bold: true, size: 10, color: { argb: 'FF000000' } },
-        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } },
+        font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } },
         alignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
         border: commonBorder,
     };
 
-    const headerRow = sheet.getRow(4);
-    headerRow.height = 22;
+    const headerRow = sheet.getRow(2);
+    headerRow.height = 24;
     COL_HEADERS.forEach((h, idx) => {
         const cell = headerRow.getCell(idx + 1);
         cell.value = h;
         cell.style = colHeaderStyle;
     });
 
-    // Freeze top 4 rows (logo + title + info banner + column headers)
-    sheet.views = [{ state: 'frozen', ySplit: 4 }];
+    // Freeze top 2 rows (logo + column headers)
+    sheet.views = [{ state: 'frozen', ySplit: 2, activeCell: 'A3' }];
+
+    const formatDateCell = (val) => {
+        if (!val) return '';
+        const d = new Date(val);
+        return isNaN(d) ? String(val) : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+    };
 
     // ── Row rendering ─────────────────────────────────────────
-    let prevSentOn = null;
-    let prevSkNum = null;
-    const groupBoundaries = [];
-
     allRfis.forEach((item, index) => {
-        const excelRowNum = index + 5;
+        const excelRowNum = index + 3;
         const isEvenGroup = index % 2 === 1;
         const rowFill = isEvenGroup ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } } : { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
 
-        const sentOnStr = item.sentOn ? (() => {
-            const d = new Date(item.sentOn);
-            return isNaN(d) ? item.sentOn : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
-        })() : '';
-
+        const sentOnStr = formatDateCell(item.sentOn);
+        const closedOnStr = formatDateCell(item.closedOn);
         const skNum = item.skNumber || '';
         const dataRow = sheet.getRow(excelRowNum);
-        dataRow.height = 80;
+        dataRow.height = 60;
 
-        // Populate standard columns
-        dataRow.getCell(1).value = index + 1;
-        dataRow.getCell(1).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
-        dataRow.getCell(2).value = sentOnStr;
-        dataRow.getCell(2).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
-        
-        // SK #
-        const skCell = dataRow.getCell(3);
         const resolvedBase = (baseUrl || '').toString().replace(/\/$/, '');
-        
         let href = '';
         if (item.extractionId && item.projectId) {
             href = `${resolvedBase}/rfis/${item.projectId}/${item.extractionId}/view.pdf?token=${token}`;
         }
 
+        // 1. CALDIM SK
+        const skCell = dataRow.getCell(1);
         if (href) {
             skCell.value = { text: skNum, hyperlink: href };
             skCell.style = { font: { size: 10, color: { argb: 'FF2563EB' }, underline: true }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
@@ -309,23 +242,39 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
             skCell.style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
         }
 
+        // 2. CLIENT RFI
+        dataRow.getCell(2).value = item.clientRfiNumber || '';
+        dataRow.getCell(2).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center', wrapText: true }, border: commonBorder };
 
-        dataRow.getCell(4).value = item.refDrawing || '';
-        dataRow.getCell(4).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center', wrapText: true }, border: commonBorder };
-        
-        dataRow.getCell(5).value = formatDescription(item.description || '');
-        dataRow.getCell(5).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'top', horizontal: 'left', wrapText: true }, border: commonBorder };
+        // 3. STATUS
+        const statusVal = (item.status || 'OPEN').toUpperCase();
+        const statusCell = dataRow.getCell(3);
+        const isClosed = statusVal === 'CLOSED' || statusVal === 'CLOSE';
+        const isOpen = statusVal === 'OPEN';
+        const statusFill = isClosed
+            ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16A34A' } }
+            : (isOpen ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDC2626' } } : rowFill);
+        statusCell.value = isClosed ? 'CLOSED' : (isOpen ? 'OPEN' : statusVal);
+        statusCell.style = { font: { bold: true, size: 10, color: { argb: (isClosed || isOpen) ? 'FFFFFFFF' : 'FF000000' } }, fill: statusFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
 
-        // Handle dynamic column indexing
-        let cursor = 6;
-        if (hasClientRfiNo) {
-            dataRow.getCell(cursor).value = item.clientRfiNumber || '';
-            dataRow.getCell(cursor).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
-            cursor++;
-        }
+        // 4. PRIORITY
+        dataRow.getCell(4).value = item.priority || '';
+        dataRow.getCell(4).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
 
-        // Response
-        const respCell = dataRow.getCell(cursor);
+        // 5. SENT DATE
+        dataRow.getCell(5).value = sentOnStr;
+        dataRow.getCell(5).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
+
+        // 6. SEQ/AREA
+        dataRow.getCell(6).value = item.seqArea || '';
+        dataRow.getCell(6).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center', wrapText: true }, border: commonBorder };
+
+        // 7. DESCRIPTION
+        dataRow.getCell(7).value = formatDescription(item.description || '');
+        dataRow.getCell(7).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'top', horizontal: 'left', wrapText: true }, border: commonBorder };
+
+        // 8. RESPONSE
+        const respCell = dataRow.getCell(8);
         const responseVal = item.response || '';
         const isConfirmed = responseVal && responseVal.trim().toUpperCase() === 'CONFIRMED';
         let responseHref = '';
@@ -349,41 +298,15 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
             respCell.value = responseVal;
             respCell.style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'left', wrapText: true }, border: commonBorder };
         }
-        cursor++;
 
-        // Status
-        const statusVal = (item.status || 'OPEN').toUpperCase();
-        const statusCell = dataRow.getCell(cursor);
-        const isClosed = statusVal === 'CLOSED' || statusVal === 'CLOSE';
-        const isOpen = statusVal === 'OPEN';
-        let statusFill = isClosed ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16A34A' } } : (isOpen ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDC2626' } } : rowFill);
-        statusCell.value = isClosed ? 'CLOSED' : (isOpen ? 'OPEN' : statusVal);
-        statusCell.style = { font: { bold: true, size: 10, color: { argb: (isClosed || isOpen) ? 'FFFFFFFF' : 'FF000000' } }, fill: statusFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
-        cursor++;
+        // 9. RECEIVED DATE
+        dataRow.getCell(9).value = closedOnStr;
+        dataRow.getCell(9).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
 
-        // Closed On
-        const closedOnStr = item.closedOn ? (() => { const d = new Date(item.closedOn); return isNaN(d) ? item.closedOn : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`; })() : '';
-        dataRow.getCell(cursor).value = closedOnStr;
-        dataRow.getCell(cursor).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
-        cursor++;
-
-        // Remarks
-        dataRow.getCell(cursor).value = item.remarks || '';
-        dataRow.getCell(cursor).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'left', wrapText: true }, border: commonBorder };
-
-        // Grouping
-        const isSameGroup = (sentOnStr === prevSentOn && skNum === prevSkNum);
-        if (!isSameGroup) {
-            if (groupBoundaries.length > 0) groupBoundaries[groupBoundaries.length - 1].end = excelRowNum - 1;
-            groupBoundaries.push({ start: excelRowNum, end: excelRowNum, sentOn: sentOnStr, skNum });
-            prevSentOn = sentOnStr;
-            prevSkNum = skNum;
-        }
+        // 10. REMARKS
+        dataRow.getCell(10).value = item.remarks || '';
+        dataRow.getCell(10).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'left', wrapText: true }, border: commonBorder };
     });
-
-    if (groupBoundaries.length > 0) {
-        groupBoundaries[groupBoundaries.length - 1].end = allRfis.length + 4;
-    }
 
     const buffer = await workbook.xlsx.writeBuffer();
     return { buffer, filename: 'RFI_Log.xlsx' };
