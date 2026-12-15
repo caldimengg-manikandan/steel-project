@@ -177,6 +177,7 @@ function initSocket(server) {
             socket.to(`conversation:${conversationId}`).emit('user_stopped_typing', {
                 conversationId,
                 userId,
+                username: socket.user.displayName || socket.user.username,
             });
         });
 

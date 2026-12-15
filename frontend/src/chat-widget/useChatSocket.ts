@@ -80,7 +80,8 @@ export function useChatSocket(
 ) {
     const [isConnected, setIsConnected] = useState(false);
     const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
-    const [typingUsers, setTypingUsers] = useState<{ [conversationId: string]: string[] }>({});
+    const [typingUsers, setTypingUsers] = useState<{ [conversationId: string]: { [userId: string]: string } }>({});
+    const typingTimeoutsRef = useRef<{ [key: string]: number }>({});
 
     const currentConvRef = useRef(currentConversationId);
     currentConvRef.current = currentConversationId;
@@ -148,26 +149,53 @@ export function useChatSocket(
             });
         }
 
-        function handleTyping({ conversationId, username }: { conversationId: string; userId: string; username: string }) {
+        function clearTypingUser(conversationId: string, targetUserId: string) {
+            const key = `${conversationId}:${targetUserId}`;
+            if (typingTimeoutsRef.current[key]) {
+                window.clearTimeout(typingTimeoutsRef.current[key]);
+                delete typingTimeoutsRef.current[key];
+            }
             setTypingUsers(prev => {
-                const list = prev[conversationId] || [];
-                if (!list.includes(username)) {
-                    return { ...prev, [conversationId]: [...list, username] };
-                }
-                return prev;
+                const convTyping = prev[conversationId];
+                if (!convTyping || !(targetUserId in convTyping)) return prev;
+                const nextConv = { ...convTyping };
+                delete nextConv[targetUserId];
+                return { ...prev, [conversationId]: nextConv };
             });
         }
 
+        function handleTyping({ conversationId, userId: typingUserId, username }: { conversationId: string; userId: string; username: string }) {
+            if (!conversationId || !typingUserId || typingUserId === userId) return;
+            setTypingUsers(prev => ({
+                ...prev,
+                [conversationId]: {
+                    ...(prev[conversationId] || {}),
+                    [typingUserId]: username,
+                },
+            }));
+
+            // Auto-expire typing indicator after 4s in case stop_typing is missed
+            const key = `${conversationId}:${typingUserId}`;
+            if (typingTimeoutsRef.current[key]) {
+                window.clearTimeout(typingTimeoutsRef.current[key]);
+            }
+            typingTimeoutsRef.current[key] = window.setTimeout(() => {
+                clearTypingUser(conversationId, typingUserId);
+            }, 4000);
+        }
+
         function handleStopTyping({ conversationId, userId: stoppedUserId }: { conversationId: string; userId: string }) {
-            setTypingUsers(prev => {
-                const list = prev[conversationId] || [];
-                return { ...prev, [conversationId]: list.filter(u => u !== stoppedUserId) };
-            });
+            if (!conversationId || !stoppedUserId) return;
+            clearTypingUser(conversationId, stoppedUserId);
         }
 
         function handleNewMessage(message: ChatMessage) {
             const isFromOther = message.senderId !== userId;
             const isCurrentConv = currentConvRef.current === message.conversationId;
+
+            if (message.conversationId && message.senderId) {
+                clearTypingUser(message.conversationId, message.senderId);
+            }
 
             if (isFromOther) {
                 if (!isMutedRef.current) {
@@ -383,7 +411,7 @@ export function useChatSocket(
     return {
         isConnected,
         onlineUsers,
-        typingUsers: currentConversationId ? (typingUsers[currentConversationId] || []) : [],
+        typingUsers: currentConversationId ? Object.values(typingUsers[currentConversationId] || {}) : [],
         emitTyping,
         emitStopTyping,
     };
