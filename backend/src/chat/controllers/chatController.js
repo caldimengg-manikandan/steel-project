@@ -312,25 +312,7 @@ exports.sendMessage = async (req, res) => {
 
     const messageObj = message.toObject();
 
-    // Persist in-app notifications for all other participants so they appear in Notification Bell
-    try {
-        const Notification = require('../../models/Notification');
-        const recipientIds = conversation.participants.filter(pId => pId.toString() !== userId);
-        if (recipientIds.length > 0) {
-            const notifDocs = recipientIds.map(pId => ({
-                user: pId,
-                title: `New message from ${senderName}`,
-                body: preview ? preview.slice(0, 140) : 'Sent you a message',
-                type: 'activity',
-                read: false,
-            }));
-            await Notification.insertMany(notifDocs);
-        }
-    } catch (notifErr) {
-        console.warn('[Chat] Notification create warning:', notifErr.message);
-    }
-
-    // Broadcast message to conversation room and to participant user rooms
+    // Broadcast message to conversation room and to participant user rooms immediately
     try {
         const io = getSocketIO();
         if (io) {
@@ -357,6 +339,22 @@ exports.sendMessage = async (req, res) => {
     }
 
     res.status(201).json({ success: true, message: messageObj });
+
+    // Persist in-app notifications asynchronously so message delivery is never delayed
+    const recipientIds = conversation.participants.filter(pId => pId.toString() !== userId);
+    if (recipientIds.length > 0) {
+        const Notification = require('../../models/Notification');
+        const notifDocs = recipientIds.map(pId => ({
+            user: pId,
+            title: `New message from ${senderName}`,
+            body: preview ? preview.slice(0, 140) : 'Sent you a message',
+            type: 'activity',
+            read: false,
+        }));
+        Notification.insertMany(notifDocs).catch(notifErr => {
+            console.warn('[Chat] Notification create warning:', notifErr.message);
+        });
+    }
 };
 
 /**

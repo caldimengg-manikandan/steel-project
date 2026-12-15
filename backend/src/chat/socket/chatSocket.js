@@ -37,8 +37,8 @@ function initSocket(server) {
             credentials: true,
         },
         transports: ['websocket', 'polling'], // Fallback enabled
-        pingTimeout: 30000,
-        pingInterval: 25000,
+        pingTimeout: 20000,
+        pingInterval: 15000,
     });
 
     // Authentication Middleware
@@ -117,13 +117,13 @@ function initSocket(server) {
         // Register in active connections map
         if (!userSocketsMap.has(userId)) {
             userSocketsMap.set(userId, new Set());
-            // Broadcast that user is online to everyone in their tenant
-            socket.to(`tenant:${adminId}`).emit('user_presence', {
-                userId,
-                status: 'online',
-            });
         }
         userSocketsMap.get(userId).add(socket.id);
+        // Broadcast that user is online to everyone in their tenant
+        socket.to(`tenant:${adminId}`).emit('user_presence', {
+            userId,
+            status: 'online',
+        });
 
         // Client requests presence of specific users or all online in tenant
         socket.on('get_online_users', callback => {

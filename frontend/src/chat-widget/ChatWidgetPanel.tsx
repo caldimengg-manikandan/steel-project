@@ -112,9 +112,12 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             target.lastMessagePreview = message.content || '📎 Attachment';
             target.lastMessageAt = message.createdAt;
 
-            // If message is from someone else and this conversation is not currently active, increment unread
-            if (message.senderId !== currentUserId && activeConversation?._id !== message.conversationId) {
+            // If message is from someone else and this conversation is not currently open/active, increment unread
+            const isViewingThisConv = isOpen && activeConversation?._id === message.conversationId;
+            if (message.senderId !== currentUserId && !isViewingThisConv) {
                 target.unreadCount = (target.unreadCount || 0) + 1;
+            } else if (isViewingThisConv) {
+                target.unreadCount = 0;
             }
             if (message.senderId !== currentUserId) {
                 window.dispatchEvent(new CustomEvent('steel-notification-refresh'));
@@ -141,9 +144,10 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             }
             return prev;
         });
-    }, [currentUserId, activeConversation?._id, loadConversations, calculateTotalUnread]);
+    }, [currentUserId, isOpen, activeConversation?._id, loadConversations, calculateTotalUnread]);
 
     const handleConversationUpdated = useCallback((update: { conversationId: string; lastMessage: ChatMessage; unreadCount: number }) => {
+        const isViewingThisConv = isOpen && activeConversation?._id === update.conversationId;
         setConversations(prev => {
             const index = prev.findIndex(c => c._id === update.conversationId);
             if (index === -1) {
@@ -155,7 +159,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             target.lastMessage = update.lastMessage;
             target.lastMessagePreview = update.lastMessage.content || '📎 Attachment';
             target.lastMessageAt = update.lastMessage.createdAt;
-            target.unreadCount = update.unreadCount;
+            target.unreadCount = isViewingThisConv ? 0 : update.unreadCount;
 
             updated.splice(index, 1);
             updated.unshift(target);
@@ -163,8 +167,22 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             calculateTotalUnread(updated);
             return updated;
         });
+
+        if (isViewingThisConv) {
+            setActiveConversation(prev => {
+                if (!prev || prev._id !== update.conversationId) return prev;
+                if (prev.lastMessage?._id === update.lastMessage._id) return prev;
+                return {
+                    ...prev,
+                    lastMessage: update.lastMessage,
+                    lastMessagePreview: update.lastMessage.content || '📎 Attachment',
+                    lastMessageAt: update.lastMessage.createdAt,
+                    unreadCount: 0,
+                };
+            });
+        }
         window.dispatchEvent(new CustomEvent('steel-notification-refresh'));
-    }, [loadConversations, calculateTotalUnread]);
+    }, [isOpen, activeConversation?._id, loadConversations, calculateTotalUnread]);
 
     const handleConversationCreated = useCallback((newConv: Conversation) => {
         setConversations(prev => {
@@ -254,7 +272,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     // Socket Hook
     const { isConnected, onlineUsers, typingUsers, emitTyping, emitStopTyping } = useChatSocket(
         currentUserId,
-        activeConversation?._id || null,
+        isOpen ? (activeConversation?._id || null) : null,
         isOpen,
         isMuted,
         handleNewMessage,
@@ -265,6 +283,30 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
         handleGroupDeleted,
         handleParticipantsUpdated
     );
+
+    // Fallback background sync so unread badge & conversations stay fresh even if socket reconnects or is blocked
+    useEffect(() => {
+        const intervalMs = isConnected ? 60000 : 10000;
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                loadConversations();
+            }
+        }, intervalMs);
+
+        const handleFocusOrVisible = () => {
+            if (document.visibilityState === 'visible') {
+                loadConversations();
+            }
+        };
+        window.addEventListener('focus', handleFocusOrVisible);
+        document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener('focus', handleFocusOrVisible);
+            document.removeEventListener('visibilitychange', handleFocusOrVisible);
+        };
+    }, [isConnected, loadConversations]);
 
     const handleSelectConversation = (conv: Conversation) => {
         // Reset unread count locally

@@ -29,6 +29,12 @@ export default defineConfig(({ command }) => ({
         ws: true,
         changeOrigin: true,
       },
+      '/steel/socket.io': {
+        target: 'http://localhost:5000',
+        ws: true,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/steel\/socket\.io/, '/socket.io'),
+      },
       '/api': {
         target: 'http://localhost:5000',
         changeOrigin: true,
@@ -43,6 +49,12 @@ export default defineConfig(({ command }) => ({
         target: 'http://localhost:5000',
         ws: true,
         changeOrigin: true,
+      },
+      '/steel/socket.io': {
+        target: 'http://localhost:5000',
+        ws: true,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/steel\/socket\.io/, '/socket.io'),
       },
       '/steel/api': {
         target: 'http://localhost:5000',

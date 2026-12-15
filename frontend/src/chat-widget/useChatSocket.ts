@@ -56,6 +56,14 @@ export function showDesktopNotification(title: string, body: string) {
 }
 
 let globalSocket: Socket | null = null;
+let activeSocketPath: string | null = null;
+
+function resolveInitialSocketPath(): string {
+    if (import.meta.env.VITE_SOCKET_PATH) {
+        return import.meta.env.VITE_SOCKET_PATH;
+    }
+    return '/socket.io';
+}
 
 export function useChatSocket(
     userId: string | undefined,
@@ -83,17 +91,50 @@ export function useChatSocket(
     const isMutedRef = useRef(isMuted);
     isMutedRef.current = isMuted;
 
+    // Keep latest callbacks in refs to avoid stale closures on long-lived socket listeners
+    const onNewMessageRef = useRef(onNewMessage);
+    onNewMessageRef.current = onNewMessage;
+
+    const onConversationUpdatedRef = useRef(onConversationUpdated);
+    onConversationUpdatedRef.current = onConversationUpdated;
+
+    const onConversationCreatedRef = useRef(onConversationCreated);
+    onConversationCreatedRef.current = onConversationCreated;
+
+    const onMessagesReadRef = useRef(onMessagesRead);
+    onMessagesReadRef.current = onMessagesRead;
+
+    const onMessageDeletedRef = useRef(onMessageDeleted);
+    onMessageDeletedRef.current = onMessageDeleted;
+
+    const onGroupDeletedRef = useRef(onGroupDeleted);
+    onGroupDeletedRef.current = onGroupDeleted;
+
+    const onParticipantsUpdatedRef = useRef(onParticipantsUpdated);
+    onParticipantsUpdatedRef.current = onParticipantsUpdated;
+
     useEffect(() => {
         if (!userId) {
             if (globalSocket) {
                 globalSocket.disconnect();
                 globalSocket = null;
+                activeSocketPath = null;
             }
             setIsConnected(false);
             return;
         }
 
         let isMounted = true;
+        let hasTriedFallbackPath = false;
+
+        const refreshOnlineUsers = () => {
+            if (!globalSocket?.connected) return;
+            globalSocket.emit('get_online_users', (onlineIds: string[]) => {
+                if (isMounted && Array.isArray(onlineIds)) {
+                    setOnlineUsers(new Set(onlineIds));
+                }
+            });
+        };
 
         function handlePresence({ userId: targetUserId, status }: { userId: string; status: 'online' | 'offline' }) {
             setOnlineUsers(prev => {
@@ -141,36 +182,75 @@ export function useChatSocket(
                 }
             }
 
-            if (onNewMessage) onNewMessage(message);
+            onNewMessageRef.current?.(message);
         }
 
         function handleConvUpdate(update: { conversationId: string; lastMessage: ChatMessage; unreadCount: number }) {
-            if (onConversationUpdated) onConversationUpdated(update);
+            onConversationUpdatedRef.current?.(update);
         }
 
         function handleConvCreated(conv: Conversation) {
-            if (onConversationCreated) onConversationCreated(conv);
+            onConversationCreatedRef.current?.(conv);
         }
 
         function handleRead(data: { conversationId: string; readerId: string }) {
-            if (onMessagesRead) onMessagesRead(data);
+            onMessagesReadRef.current?.(data);
         }
 
         function handleMessageDeleted(data: { conversationId: string; messageId: string }) {
-            if (onMessageDeleted) onMessageDeleted(data);
+            onMessageDeletedRef.current?.(data);
+        }
+
+        function handleGroupDeletedEvent(data: { conversationId: string; isDeletedGroup: boolean; deletedGroupAt?: string; lastMessagePreview?: string }) {
+            onGroupDeletedRef.current?.(data);
+        }
+
+        function handleParticipantsUpdatedEvent(conv: Conversation) {
+            onParticipantsUpdatedRef.current?.(conv);
         }
 
         function handleConnect() {
             setIsConnected(true);
-            globalSocket?.emit('get_online_users', (onlineIds: string[]) => {
-                if (Array.isArray(onlineIds)) {
-                    setOnlineUsers(new Set(onlineIds));
-                }
-            });
+            refreshOnlineUsers();
+            if (currentConvRef.current) {
+                globalSocket?.emit('join_conversation', { conversationId: currentConvRef.current });
+            }
         }
 
         function handleDisconnect() {
             setIsConnected(false);
+        }
+
+        function attachListeners(socket: Socket) {
+            socket.on('connect', handleConnect);
+            socket.on('disconnect', handleDisconnect);
+            socket.on('connect_error', handleConnectError);
+            socket.on('user_presence', handlePresence);
+            socket.on('user_typing', handleTyping);
+            socket.on('user_stopped_typing', handleStopTyping);
+            socket.on('new_message', handleNewMessage);
+            socket.on('conversation_updated', handleConvUpdate);
+            socket.on('conversation_created', handleConvCreated);
+            socket.on('messages_read', handleRead);
+            socket.on('message_deleted', handleMessageDeleted);
+            socket.on('conversation_group_deleted', handleGroupDeletedEvent);
+            socket.on('conversation_participants_updated', handleParticipantsUpdatedEvent);
+        }
+
+        function detachListeners(socket: Socket) {
+            socket.off('connect', handleConnect);
+            socket.off('disconnect', handleDisconnect);
+            socket.off('connect_error', handleConnectError);
+            socket.off('user_presence', handlePresence);
+            socket.off('user_typing', handleTyping);
+            socket.off('user_stopped_typing', handleStopTyping);
+            socket.off('new_message', handleNewMessage);
+            socket.off('conversation_updated', handleConvUpdate);
+            socket.off('conversation_created', handleConvCreated);
+            socket.off('messages_read', handleRead);
+            socket.off('message_deleted', handleMessageDeleted);
+            socket.off('conversation_group_deleted', handleGroupDeletedEvent);
+            socket.off('conversation_participants_updated', handleParticipantsUpdatedEvent);
         }
 
         async function handleConnectError(err: Error) {
@@ -178,10 +258,40 @@ export function useChatSocket(
             setIsConnected(false);
             if (err.message && err.message.toLowerCase().includes('authentication')) {
                 const freshToken = await getSocketToken();
-                if (freshToken && globalSocket?.auth) {
+                if (freshToken && globalSocket) {
                     globalSocket.auth = { token: freshToken };
                     globalSocket.connect();
                 }
+                return;
+            }
+
+            // If running under /steel/ and /socket.io fails (e.g. Nginx proxies /steel/socket.io),
+            // automatically fall back to /steel/socket.io once.
+            if (
+                !hasTriedFallbackPath &&
+                !import.meta.env.VITE_SOCKET_PATH &&
+                window.location.pathname.startsWith('/steel')
+            ) {
+                hasTriedFallbackPath = true;
+                const nextPath = activeSocketPath === '/steel/socket.io' ? '/socket.io' : '/steel/socket.io';
+                const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+                const token = localStorage.getItem('token') || (await getSocketToken());
+                if (!isMounted) return;
+                if (globalSocket) {
+                    detachListeners(globalSocket);
+                    globalSocket.disconnect();
+                }
+                activeSocketPath = nextPath;
+                globalSocket = io(socketUrl, {
+                    path: nextPath,
+                    transports: ['websocket', 'polling'],
+                    auth: { token },
+                    withCredentials: true,
+                    reconnection: true,
+                    reconnectionAttempts: 25,
+                    reconnectionDelay: 1000,
+                });
+                attachListeners(globalSocket);
             }
         }
 
@@ -194,19 +304,20 @@ export function useChatSocket(
             if (!isMounted) return;
 
             const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+            const socketPath = activeSocketPath || resolveInitialSocketPath();
 
             if (!globalSocket) {
+                activeSocketPath = socketPath;
                 globalSocket = io(socketUrl, {
-                    path: '/socket.io',
+                    path: socketPath,
                     transports: ['websocket', 'polling'],
                     auth: { token },
-                    query: { token },
                     withCredentials: true,
                     reconnection: true,
                     reconnectionAttempts: 25,
                     reconnectionDelay: 1000,
                 });
-            } else if (token && globalSocket.auth) {
+            } else if (token) {
                 globalSocket.auth = { token };
                 if (!globalSocket.connected) {
                     globalSocket.connect();
@@ -214,19 +325,7 @@ export function useChatSocket(
             }
 
             const socket = globalSocket;
-            socket.on('connect', handleConnect);
-            socket.on('disconnect', handleDisconnect);
-            socket.on('connect_error', handleConnectError);
-            socket.on('user_presence', handlePresence);
-            socket.on('user_typing', handleTyping);
-            socket.on('user_stopped_typing', handleStopTyping);
-            socket.on('new_message', handleNewMessage);
-            socket.on('conversation_updated', handleConvUpdate);
-            socket.on('conversation_created', handleConvCreated);
-            socket.on('messages_read', handleRead);
-            socket.on('message_deleted', handleMessageDeleted);
-            if (onGroupDeleted) socket.on('conversation_group_deleted', onGroupDeleted);
-            if (onParticipantsUpdated) socket.on('conversation_participants_updated', onParticipantsUpdated);
+            attachListeners(socket);
 
             if (socket.connected) {
                 handleConnect();
@@ -235,36 +334,39 @@ export function useChatSocket(
 
         init();
 
+        const presenceInterval = window.setInterval(refreshOnlineUsers, 30000);
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                if (globalSocket && !globalSocket.connected) {
+                    globalSocket.connect();
+                }
+                refreshOnlineUsers();
+            }
+        };
+        document.addEventListener('visibilitychange', handleVisibility);
+        window.addEventListener('focus', handleVisibility);
+
         return () => {
             isMounted = false;
+            window.clearInterval(presenceInterval);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            window.removeEventListener('focus', handleVisibility);
             if (globalSocket) {
-                globalSocket.off('connect', handleConnect);
-                globalSocket.off('disconnect', handleDisconnect);
-                globalSocket.off('connect_error', handleConnectError);
-                globalSocket.off('user_presence', handlePresence);
-                globalSocket.off('user_typing', handleTyping);
-                globalSocket.off('user_stopped_typing', handleStopTyping);
-                globalSocket.off('new_message', handleNewMessage);
-                globalSocket.off('conversation_updated', handleConvUpdate);
-                globalSocket.off('conversation_created', handleConvCreated);
-                globalSocket.off('messages_read', handleRead);
-                globalSocket.off('message_deleted', handleMessageDeleted);
-                if (onGroupDeleted) globalSocket.off('conversation_group_deleted', onGroupDeleted);
-                if (onParticipantsUpdated) globalSocket.off('conversation_participants_updated', onParticipantsUpdated);
+                detachListeners(globalSocket);
             }
         };
     }, [userId]);
 
-    // Room join/leave for active conversation
+    // Room join/leave for active conversation (re-runs when socket connects)
     useEffect(() => {
-        if (!globalSocket || !currentConversationId) return;
+        if (!globalSocket?.connected || !currentConversationId) return;
 
         globalSocket.emit('join_conversation', { conversationId: currentConversationId });
 
         return () => {
             globalSocket?.emit('leave_conversation', { conversationId: currentConversationId });
         };
-    }, [currentConversationId]);
+    }, [currentConversationId, isConnected]);
 
     const emitTyping = useCallback((conversationId: string) => {
         if (globalSocket?.connected) {
