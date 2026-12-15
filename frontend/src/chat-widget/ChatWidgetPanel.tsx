@@ -37,6 +37,10 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     const [deleteTargetConv, setDeleteTargetConv] = useState<Conversation | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [deletedMessageEvent, setDeletedMessageEvent] = useState<{ conversationId: string; messageId: string } | null>(null);
+    const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() =>
+        typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'granted'
+    );
+    const [notifBannerDismissed, setNotifBannerDismissed] = useState(false);
     const [isMuted, setIsMuted] = useState(() => {
         try {
             return localStorage.getItem('cw_is_muted') === 'true';
@@ -79,9 +83,18 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     useEffect(() => {
         if (isOpen) {
             loadConversations();
-            requestNotificationPermission();
+            if (typeof window !== 'undefined' && 'Notification' in window) {
+                setNotifPermission(Notification.permission);
+            }
         }
     }, [isOpen, loadConversations]);
+
+    const handleEnableNotifications = async () => {
+        const result = await requestNotificationPermission();
+        if (result) {
+            setNotifPermission(result);
+        }
+    };
 
     // Socket Event Callbacks
     const handleNewMessage = useCallback((message: ChatMessage) => {
@@ -342,6 +355,59 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
                     </button>
                 </div>
             </div>
+
+            {/* Desktop Notification Permission Banner (for Edge/Safari when not yet granted) */}
+            {notifPermission === 'default' && !notifBannerDismissed && (
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '8px 14px',
+                        background: '#eff6ff',
+                        borderBottom: '1px solid #bfdbfe',
+                        fontSize: '12px',
+                        color: '#1e3a8a',
+                    }}
+                >
+                    <span>Turn on desktop notifications for new messages</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        <button
+                            type="button"
+                            onClick={handleEnableNotifications}
+                            style={{
+                                background: '#2563eb',
+                                color: '#fff',
+                                border: 'none',
+                                borderRadius: '6px',
+                                padding: '4px 10px',
+                                fontSize: '11.5px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Allow
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setNotifBannerDismissed(true)}
+                            aria-label="Dismiss notification prompt"
+                            style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#64748b',
+                                cursor: 'pointer',
+                                fontSize: '14px',
+                                lineHeight: 1,
+                                padding: '2px 4px',
+                            }}
+                        >
+                            ×
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Search Input when in list view */}
             {view === 'list' && (

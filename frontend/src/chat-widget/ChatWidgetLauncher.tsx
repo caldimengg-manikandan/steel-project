@@ -10,6 +10,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ChatWidgetPanel } from './ChatWidgetPanel';
+import { requestNotificationPermission } from './useChatSocket';
 import './ChatWidget.css';
 
 export const ChatWidgetLauncher: React.FC = () => {
@@ -67,7 +68,13 @@ export const ChatWidgetLauncher: React.FC = () => {
             <button
                 type="button"
                 className="cw-launcher"
-                onClick={() => setIsOpen(prev => !prev)}
+                onClick={() => {
+                    if (!isOpen) {
+                        // Must run synchronously inside user click so Edge/Safari show the permission prompt
+                        requestNotificationPermission();
+                    }
+                    setIsOpen(prev => !prev);
+                }}
                 title={isOpen ? 'Close messages' : 'Messages'}
                 aria-label="Toggle Messages Widget"
                 aria-expanded={isOpen}

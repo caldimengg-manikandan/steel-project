@@ -35,10 +35,16 @@ export function playChatChime() {
     } catch { }
 }
 
-export function requestNotificationPermission() {
-    if ('Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
+export async function requestNotificationPermission(): Promise<NotificationPermission | null> {
+    if (!('Notification' in window)) return null;
+    if (Notification.permission === 'default') {
+        try {
+            return await Notification.requestPermission();
+        } catch {
+            return Notification.permission;
+        }
     }
+    return Notification.permission;
 }
 
 export function showDesktopNotification(title: string, body: string) {
