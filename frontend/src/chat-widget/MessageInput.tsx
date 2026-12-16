@@ -187,8 +187,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         : 'Send message (Enter)';
 
     const placeholderText = attachments.length > 0
-        ? 'Add a message (optional), or press Enter to send attachments alone...'
-        : 'Type a message (Enter to send, Shift+Enter for new line)...';
+        ? 'Add a message (optional)...'
+        : 'Type a message...';
 
     return (
         <div className="cw-input-bar">
