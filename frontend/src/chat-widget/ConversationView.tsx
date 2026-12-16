@@ -134,10 +134,38 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         // Mark as read
         markAsRead(conversation._id).catch(() => {});
 
+        // Auto-refresh active conversation messages every 3s so new messages appear without manual refresh
+        const pollTimer = window.setInterval(() => {
+            fetchMessages(conversation._id)
+                .then(data => {
+                    if (!isMounted || !Array.isArray(data.messages)) return;
+                    let addedNew = false;
+                    let hasOtherNew = false;
+                    setMessages(prev => {
+                        const existingIds = new Set(prev.map(m => m._id));
+                        const incoming = data.messages.filter(m => !existingIds.has(m._id));
+                        if (incoming.length === 0) return prev;
+                        addedNew = true;
+                        hasOtherNew = incoming.some(m => String(m.senderId) !== String(currentUserId));
+                        return [...prev, ...incoming];
+                    });
+                    if (addedNew) {
+                        if (isAtBottomRef.current) {
+                            setTimeout(() => scrollToBottom(true), 50);
+                        }
+                        if (hasOtherNew) {
+                            markAsRead(conversation._id).catch(() => {});
+                        }
+                    }
+                })
+                .catch(() => {});
+        }, 3000);
+
         return () => {
             isMounted = false;
+            window.clearInterval(pollTimer);
         };
-    }, [conversation._id, scrollToBottom]);
+    }, [conversation._id, currentUserId, scrollToBottom]);
 
     // Handle new incoming message dispatched via parent/socket
     useEffect(() => {

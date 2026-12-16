@@ -339,13 +339,11 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
         }
     }, [requestedConversationId, isOpen, conversations, calculateTotalUnread, onHandledRequestedConversation]);
 
-    // Fallback background sync so unread badge & conversations stay fresh even if socket reconnects or is blocked
+    // Auto-refresh conversations & unread counts even when socket is disconnected or tab is in background
     useEffect(() => {
-        const intervalMs = isConnected ? 60000 : 10000;
+        const intervalMs = !isConnected ? 3000 : (isOpen ? 5000 : 8000);
         const timer = window.setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                loadConversations();
-            }
+            loadConversations();
         }, intervalMs);
 
         const handleFocusOrVisible = () => {
@@ -361,7 +359,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
             window.removeEventListener('focus', handleFocusOrVisible);
             document.removeEventListener('visibilitychange', handleFocusOrVisible);
         };
-    }, [isConnected, loadConversations]);
+    }, [isConnected, isOpen, loadConversations]);
 
     const handleSelectConversation = (conv: Conversation) => {
         // Reset unread count locally
