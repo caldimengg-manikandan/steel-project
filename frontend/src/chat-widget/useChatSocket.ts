@@ -76,6 +76,9 @@ function resolveInitialSocketPath(): string {
     if (import.meta.env.VITE_SOCKET_PATH) {
         return import.meta.env.VITE_SOCKET_PATH;
     }
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/steel')) {
+        return '/steel/socket.io';
+    }
     return '/socket.io';
 }
 
@@ -351,7 +354,7 @@ export function useChatSocket(
                 activeSocketPath = nextPath;
                 globalSocket = io(socketUrl, {
                     path: nextPath,
-                    transports: ['websocket', 'polling'],
+                    transports: ['polling', 'websocket'],
                     auth: { token },
                     withCredentials: true,
                     reconnection: true,
@@ -377,7 +380,7 @@ export function useChatSocket(
                 activeSocketPath = socketPath;
                 globalSocket = io(socketUrl, {
                     path: socketPath,
-                    transports: ['websocket', 'polling'],
+                    transports: ['polling', 'websocket'],
                     auth: { token },
                     withCredentials: true,
                     reconnection: true,

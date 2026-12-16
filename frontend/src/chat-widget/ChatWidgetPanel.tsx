@@ -5,10 +5,10 @@
  * Zoho Cliq–style floating panel container with header, views,
  * real-time socket events, sound alerts, and unread counts.
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { Conversation, ChatMessage } from './chatTypes';
 import { fetchConversations, deleteConversation } from './chatApi';
-import { useChatSocket, requestNotificationPermission } from './useChatSocket';
+import { useChatSocket, requestNotificationPermission, playChatChime, showDesktopNotification } from './useChatSocket';
 import { ConversationList } from './ConversationList';
 import { ConversationView } from './ConversationView';
 import { NewChatModal } from './NewChatModal';
@@ -71,16 +71,46 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
         onUnreadCountChange(total);
     }, [onUnreadCountChange]);
 
+    const seenPollMsgIdsRef = useRef<Set<string>>(new Set());
+    const hasLoadedOnceRef = useRef(false);
+
     // Refresh conversation list from backend
     const loadConversations = useCallback(async () => {
         try {
             const list = await fetchConversations();
+
+            if (!hasLoadedOnceRef.current) {
+                hasLoadedOnceRef.current = true;
+                list.forEach(c => {
+                    if (c.lastMessage?._id) seenPollMsgIdsRef.current.add(String(c.lastMessage._id));
+                });
+            } else {
+                list.forEach(c => {
+                    const lm = c.lastMessage;
+                    if (!lm?._id) return;
+                    const msgId = String(lm._id);
+                    if (seenPollMsgIdsRef.current.has(msgId)) return;
+                    seenPollMsgIdsRef.current.add(msgId);
+
+                    if ((c.unreadCount || 0) > 0 && String(lm.senderId) !== String(currentUserId)) {
+                        if (!isMuted) playChatChime();
+                        showDesktopNotification(
+                            `Message from ${lm.senderName}`,
+                            lm.content || 'Sent an attachment',
+                            msgId,
+                            () => onIncomingPopup?.(lm)
+                        );
+                        onIncomingPopup?.(lm);
+                    }
+                });
+            }
+
             setConversations(list);
             calculateTotalUnread(list);
         } catch (err) {
             console.error('Failed to load conversations:', err);
         }
-    }, [calculateTotalUnread]);
+    }, [calculateTotalUnread, currentUserId, isMuted, onIncomingPopup]);
 
     useEffect(() => {
         loadConversations();
@@ -104,6 +134,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
 
     // Socket Event Callbacks
     const handleNewMessage = useCallback((message: ChatMessage) => {
+        if (message._id) seenPollMsgIdsRef.current.add(String(message._id));
         setConversations(prev => {
             const index = prev.findIndex(c => c._id === message.conversationId);
             if (index === -1) {
@@ -153,6 +184,7 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     }, [currentUserId, isOpen, activeConversation?._id, loadConversations, calculateTotalUnread]);
 
     const handleConversationUpdated = useCallback((update: { conversationId: string; lastMessage: ChatMessage; unreadCount: number }) => {
+        if (update.lastMessage?._id) seenPollMsgIdsRef.current.add(String(update.lastMessage._id));
         const isViewingThisConv = isOpen && activeConversation?._id === update.conversationId;
         setConversations(prev => {
             const index = prev.findIndex(c => c._id === update.conversationId);

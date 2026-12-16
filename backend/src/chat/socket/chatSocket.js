@@ -36,7 +36,7 @@ function initSocket(server) {
             origin: true, // Allow configured origins from express
             credentials: true,
         },
-        transports: ['websocket', 'polling'], // Fallback enabled
+        transports: ['polling', 'websocket'], // Polling first for proxy compatibility, upgrades to WebSocket
         pingTimeout: 20000,
         pingInterval: 15000,
     });
