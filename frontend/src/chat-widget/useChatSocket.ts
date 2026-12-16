@@ -47,10 +47,24 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
     return Notification.permission;
 }
 
-export function showDesktopNotification(title: string, body: string) {
+export function showDesktopNotification(
+    title: string,
+    body: string,
+    tag?: string,
+    onClick?: () => void
+) {
     if ('Notification' in window && Notification.permission === 'granted') {
         try {
-            new Notification(title, { body, silent: true });
+            const notif = new Notification(title, {
+                body,
+                tag,
+                silent: false,
+            });
+            notif.onclick = () => {
+                window.focus();
+                notif.close();
+                onClick?.();
+            };
         } catch { }
     }
 }
@@ -76,7 +90,8 @@ export function useChatSocket(
     onMessagesRead?: (data: { conversationId: string; readerId: string }) => void,
     onMessageDeleted?: (data: { conversationId: string; messageId: string }) => void,
     onGroupDeleted?: (data: { conversationId: string; isDeletedGroup: boolean; deletedGroupAt?: string; lastMessagePreview?: string }) => void,
-    onParticipantsUpdated?: (conv: Conversation) => void
+    onParticipantsUpdated?: (conv: Conversation) => void,
+    onIncomingPopup?: (message: ChatMessage) => void
 ) {
     const [isConnected, setIsConnected] = useState(false);
     const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
@@ -113,6 +128,11 @@ export function useChatSocket(
 
     const onParticipantsUpdatedRef = useRef(onParticipantsUpdated);
     onParticipantsUpdatedRef.current = onParticipantsUpdated;
+
+    const onIncomingPopupRef = useRef(onIncomingPopup);
+    onIncomingPopupRef.current = onIncomingPopup;
+
+    const notifiedMsgIdsRef = useRef<Set<string>>(new Set());
 
     useEffect(() => {
         if (!userId) {
@@ -189,31 +209,50 @@ export function useChatSocket(
             clearTypingUser(conversationId, stoppedUserId);
         }
 
-        function handleNewMessage(message: ChatMessage) {
-            const isFromOther = message.senderId !== userId;
-            const isCurrentConv = currentConvRef.current === message.conversationId;
+        function notifyIncomingMessage(message: ChatMessage) {
+            if (!message || String(message.senderId) === String(userId)) return;
 
+            const msgId = message._id ? String(message._id) : '';
+            if (msgId) {
+                if (notifiedMsgIdsRef.current.has(msgId)) return;
+                notifiedMsgIdsRef.current.add(msgId);
+                if (notifiedMsgIdsRef.current.size > 100) {
+                    const first = notifiedMsgIdsRef.current.values().next().value;
+                    if (first) notifiedMsgIdsRef.current.delete(first);
+                }
+            }
+
+            if (!isMutedRef.current) {
+                playChatChime();
+            }
+
+            const isCurrentConv = currentConvRef.current === message.conversationId;
+            if (!isPanelOpenRef.current || !isCurrentConv || document.hidden) {
+                showDesktopNotification(
+                    `Message from ${message.senderName}`,
+                    message.content || 'Sent an attachment',
+                    msgId || undefined,
+                    () => onIncomingPopupRef.current?.(message)
+                );
+                if (!isPanelOpenRef.current || !isCurrentConv) {
+                    onIncomingPopupRef.current?.(message);
+                }
+            }
+        }
+
+        function handleNewMessage(message: ChatMessage) {
             if (message.conversationId && message.senderId) {
                 clearTypingUser(message.conversationId, message.senderId);
             }
 
-            if (isFromOther) {
-                if (!isMutedRef.current) {
-                    playChatChime();
-                }
-
-                if (!isPanelOpenRef.current || !isCurrentConv || document.hidden) {
-                    showDesktopNotification(
-                        `Message from ${message.senderName}`,
-                        message.content || 'Sent an attachment'
-                    );
-                }
-            }
-
+            notifyIncomingMessage(message);
             onNewMessageRef.current?.(message);
         }
 
         function handleConvUpdate(update: { conversationId: string; lastMessage: ChatMessage; unreadCount: number }) {
+            if (update?.lastMessage) {
+                notifyIncomingMessage(update.lastMessage);
+            }
             onConversationUpdatedRef.current?.(update);
         }
 

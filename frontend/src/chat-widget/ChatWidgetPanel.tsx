@@ -21,6 +21,9 @@ interface ChatWidgetPanelProps {
     onClose: () => void;
     onMinimize: () => void;
     onUnreadCountChange: (count: number) => void;
+    onIncomingPopup?: (message: ChatMessage) => void;
+    requestedConversationId?: string | null;
+    onHandledRequestedConversation?: () => void;
 }
 
 export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
@@ -30,6 +33,9 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
     onClose,
     onMinimize,
     onUnreadCountChange,
+    onIncomingPopup,
+    requestedConversationId,
+    onHandledRequestedConversation,
 }) => {
     const [view, setView] = useState<'list' | 'view' | 'new'>('list');
     const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -281,8 +287,25 @@ export const ChatWidgetPanel: React.FC<ChatWidgetPanelProps> = ({
         undefined,
         handleMessageDeleted,
         handleGroupDeleted,
-        handleParticipantsUpdated
+        handleParticipantsUpdated,
+        onIncomingPopup
     );
+
+    // Open specific conversation when user clicks an incoming notification/popup
+    useEffect(() => {
+        if (!requestedConversationId || !isOpen) return;
+        const target = conversations.find(c => c._id === requestedConversationId);
+        if (target) {
+            setConversations(prev => {
+                const updated = prev.map(c => (c._id === target._id ? { ...c, unreadCount: 0 } : c));
+                calculateTotalUnread(updated);
+                return updated;
+            });
+            setActiveConversation({ ...target, unreadCount: 0 });
+            setView('view');
+            onHandledRequestedConversation?.();
+        }
+    }, [requestedConversationId, isOpen, conversations, calculateTotalUnread, onHandledRequestedConversation]);
 
     // Fallback background sync so unread badge & conversations stay fresh even if socket reconnects or is blocked
     useEffect(() => {

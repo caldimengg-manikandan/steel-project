@@ -6,11 +6,12 @@
  * Shows unread badge, toggles Zoho Cliq style chat panel,
  * and hides automatically on login/public routes or when unauthenticated.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ChatWidgetPanel } from './ChatWidgetPanel';
 import { requestNotificationPermission } from './useChatSocket';
+import type { ChatMessage } from './chatTypes';
 import './ChatWidget.css';
 
 export const ChatWidgetLauncher: React.FC = () => {
@@ -24,6 +25,9 @@ export const ChatWidgetLauncher: React.FC = () => {
     const location = useLocation();
     const [isOpen, setIsOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [popupMsg, setPopupMsg] = useState<ChatMessage | null>(null);
+    const [requestedConversationId, setRequestedConversationId] = useState<string | null>(null);
+    const popupTimerRef = useRef<number | null>(null);
 
     // Hide on login / public page or if user is not authenticated
     const isPublicPage = location.pathname === '/login' || location.pathname === '/';
@@ -41,6 +45,38 @@ export const ChatWidgetLauncher: React.FC = () => {
             document.title = baseTitle;
         };
     }, [unreadCount]);
+
+    // Ask for OS notification permission on first user interaction in the app so background alerts work
+    useEffect(() => {
+        if (!shouldRender) return;
+        if (typeof window === 'undefined' || !('Notification' in window)) return;
+        if (Notification.permission !== 'default') return;
+        if (sessionStorage.getItem('cw_notif_prompted') === '1') return;
+
+        const handleFirstClick = () => {
+            sessionStorage.setItem('cw_notif_prompted', '1');
+            requestNotificationPermission();
+            window.removeEventListener('click', handleFirstClick, true);
+        };
+        window.addEventListener('click', handleFirstClick, true);
+        return () => window.removeEventListener('click', handleFirstClick, true);
+    }, [shouldRender]);
+
+    const handleIncomingPopup = (message: ChatMessage) => {
+        setPopupMsg(message);
+        if (popupTimerRef.current) {
+            window.clearTimeout(popupTimerRef.current);
+        }
+        popupTimerRef.current = window.setTimeout(() => {
+            setPopupMsg(null);
+        }, 7000);
+    };
+
+    const handleOpenFromPopup = (conversationId: string) => {
+        setPopupMsg(null);
+        setRequestedConversationId(conversationId);
+        setIsOpen(true);
+    };
 
     // Handle ESC key to close
     useEffect(() => {
@@ -64,6 +100,71 @@ export const ChatWidgetLauncher: React.FC = () => {
 
     return (
         <>
+            {/* Floating Incoming Message Popup Toast */}
+            {popupMsg && !isOpen && (
+                <div
+                    role="alert"
+                    onClick={() => handleOpenFromPopup(popupMsg.conversationId)}
+                    style={{
+                        position: 'fixed',
+                        bottom: 92,
+                        right: 24,
+                        zIndex: 10000,
+                        width: 310,
+                        maxWidth: 'calc(100vw - 48px)',
+                        background: '#ffffff',
+                        border: '1px solid #cbd5e1',
+                        borderLeft: '4px solid #2563eb',
+                        borderRadius: 12,
+                        boxShadow: '0 12px 30px rgba(15, 23, 42, 0.18)',
+                        padding: '12px 14px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                            New message from {popupMsg.senderName || 'Colleague'}
+                        </span>
+                        <button
+                            type="button"
+                            aria-label="Dismiss message notification"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setPopupMsg(null);
+                            }}
+                            style={{
+                                border: 'none',
+                                background: 'transparent',
+                                color: '#64748b',
+                                cursor: 'pointer',
+                                fontSize: 15,
+                                lineHeight: 1,
+                                padding: 2,
+                            }}
+                        >
+                            ×
+                        </button>
+                    </div>
+                    <div
+                        style={{
+                            fontSize: 12.5,
+                            color: '#475569',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        {popupMsg.content || 'Sent an attachment'}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#2563eb', fontWeight: 600, marginTop: 2 }}>
+                        Click to open chat
+                    </div>
+                </div>
+            )}
+
             {/* Floating Circular Launcher Button */}
             <button
                 type="button"
@@ -106,6 +207,9 @@ export const ChatWidgetLauncher: React.FC = () => {
                 onClose={() => setIsOpen(false)}
                 onMinimize={() => setIsOpen(false)}
                 onUnreadCountChange={setUnreadCount}
+                onIncomingPopup={handleIncomingPopup}
+                requestedConversationId={requestedConversationId}
+                onHandledRequestedConversation={() => setRequestedConversationId(null)}
             />
         </>
     );
