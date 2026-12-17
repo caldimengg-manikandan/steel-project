@@ -69,29 +69,11 @@ def is_drawing_note(text):
 
 def clean_duplicate_sentences(desc):
     """
-    Remove duplicate paragraphs, numbered query items (#1, #2), or repeated sentences from RFI description text.
+    Preserve PDF description text as extracted without stripping duplicate sentences.
     """
-    if not desc or len(desc) < 10:
-        return desc
-
-    # 1. Deduplicate numbered queries like #1., #2., Q1., etc.
-    items = re.split(r'(?=(?:^|\s)#\d+[\.:\s])', desc)
-    if len(items) > 1:
-        seen = []
-        for item in items:
-            it_clean = item.strip()
-            if it_clean and it_clean not in seen:
-                seen.append(it_clean)
-        return ' '.join(seen)
-
-    # 2. General sentence/paragraph deduplication
-    parts = re.split(r'(?<=\.)\s+|\n+', desc)
-    seen_parts = []
-    for p in parts:
-        p_clean = p.strip()
-        if p_clean and p_clean not in seen_parts:
-            seen_parts.append(p_clean)
-    return ' '.join(seen_parts)
+    if not desc:
+        return ''
+    return re.sub(r'[ \t]+', ' ', desc).strip()
 
 
 def is_blue_color(color, allow_cyan=False):
@@ -253,8 +235,14 @@ def extract_rfi(pdf_path, original_filename):
                 for ua in unique_annots:
                     ua_qnum = get_q_num(ua['text'])
                     if qnum and ua_qnum == qnum:
-                        if abs(ua['x0'] - a['x0']) < 30 and abs(ua['y0'] - a['y0']) < 30:
+                        ua_exp = fitz.Rect(ua['rect']) + (-15, -15, 15, 15)
+                        a_rect = fitz.Rect(a['rect'])
+                        if ua_exp.intersects(a_rect) or (abs(ua['x0'] - a['x0']) < 30 and abs(ua['y0'] - a['y0']) < 30):
                             is_dup = True
+                            if a.get('is_annot') and not ua.get('is_annot'):
+                                ua.update(a)
+                            elif len(a['text']) > len(ua['text']) and ua.get('is_annot') == a.get('is_annot'):
+                                ua.update(a)
                             break
                     elif not qnum and ua['text'] == a['text'] and abs(ua['x0'] - a['x0']) < 5 and abs(ua['y0'] - a['y0']) < 5:
                         is_dup = True
@@ -265,6 +253,7 @@ def extract_rfi(pdf_path, original_filename):
 
             # 2. Pair Q markers with their description boxes
             page_rfis = []
+            used_annot_descs = set()
 
             for a in valid_annots:
                 text = a['text']
@@ -287,14 +276,20 @@ def extract_rfi(pdf_path, original_filename):
                     cx_a, cy_a = (a['x0'] + a['x1'])/2, (a['y0'] + a['y1'])/2
                     a_pt = fitz.Point(cx_a, cy_a)
                     target_blue_box = None
+                    best_box_area = float('inf')
                     for b_rect in blue_boxes:
                         # Ignore huge outer border/sheet boxes or multi-column regions (width or height > 350pt)
                         if b_rect.width > 350 or b_rect.height > 350:
                             continue
+                        # Skip tiny Q-badge-only boxes (either orientation)
+                        if max(b_rect.width, b_rect.height) <= 65:
+                            continue
                         expanded_b = b_rect + (-15, -15, 15, 15)
                         if expanded_b.contains(a_pt) or expanded_b.intersects(a['rect']):
-                            target_blue_box = b_rect
-                            break
+                            area = b_rect.width * b_rect.height
+                            if area < best_box_area:
+                                best_box_area = area
+                                target_blue_box = b_rect
 
                     for sibling in valid_annots:
                         if sibling == a:
@@ -318,9 +313,15 @@ def extract_rfi(pdf_path, original_filename):
 
                         center_dist = ((cx_a - cx_s)**2 + (cy_a - cy_s)**2)**0.5
 
-                        overlap_bonus = len(sibling['text']) * 0.5 if rect_dist < 20 else 0
+                        sib_key = (round(sibling['x0'], 1), round(sibling['y0'], 1), sibling['text'][:40])
+                        if sib_key in used_annot_descs:
+                            continue
+                        sib_area = max(1.0, (sibling['x1'] - sibling['x0']) * (sibling['y1'] - sibling['y0']))
+                        # Prefer tighter/smaller boxes (e.g. exact callout box) over huge leader-arrow boxes
+                        area_penalty = min(sib_area / 2000.0, 5000.0)
                         same_box_bonus = 10000 if in_same_box else 0
-                        dist = rect_dist + 0.01 * center_dist - overlap_bonus - same_box_bonus
+                        annot_bonus = 2000 if sibling.get('is_annot') else 0
+                        dist = rect_dist + 0.01 * center_dist + area_penalty - same_box_bonus - annot_bonus
 
                         if dist < min_dist and rect_dist < 250:
                             if (len(sibling['text']) > 5 or 'response' in sibling['text'].lower()) and len(sibling['text']) < 3000:
@@ -333,17 +334,41 @@ def extract_rfi(pdf_path, original_filename):
                     box_texts = []
                     if target_blue_box:
                         strict_box = fitz.Rect(target_blue_box.x0 - 5, target_blue_box.y0 - 5, target_blue_box.x1 + 5, target_blue_box.y1 + 5)
+                        box_q_tags = []
+                        for cand in valid_annots:
+                            if re.match(r'^[*\-\s\(\[]*(?:RFI[\s\-_]*(?:Q)?|QUESTION[\s\-_]*|Q)[\.\-\:\#\s]*\d+[a-zA-Z]?[)\]\.\:\-\s\*]*$', cand['text'], re.IGNORECASE):
+                                c_pt = fitz.Point((cand['x0'] + cand['x1']) / 2, (cand['y0'] + cand['y1']) / 2)
+                                if strict_box.contains(c_pt) or strict_box.intersects(cand['rect']):
+                                    box_q_tags.append(cand)
+
                         for sibling in valid_annots:
                             if sibling == a:
                                 continue
                             if re.match(r'^[*\-\s\(\[]*(?:RFI[\s\-_]*(?:Q)?|QUESTION[\s\-_]*|Q)[\.\-\:\#\s]*\d+[a-zA-Z]?[)\]\.\:\-\s\*]*$', sibling['text'], re.IGNORECASE):
                                 continue
+                            sib_qnum = get_q_num(sibling['text'])
+                            if sib_qnum and sib_qnum != clean_num:
+                                continue
                             cx_s = (sibling['x0'] + sibling['x1']) / 2
                             cy_s = (sibling['y0'] + sibling['y1']) / 2
                             s_pt = fitz.Point(cx_s, cy_s)
                             if strict_box.contains(s_pt) or strict_box.intersects(sibling['rect']):
-                                if not is_drawing_note(sibling['text']):
-                                    box_texts.append(sibling)
+                                if is_drawing_note(sibling['text']):
+                                    continue
+                                if len(box_q_tags) > 1:
+                                    def tag_dist(qt):
+                                        q_cx = (qt['x0'] + qt['x1']) / 2
+                                        q_cy = (qt['y0'] + qt['y1']) / 2
+                                        return abs(q_cy - cy_s) * 3.0 + abs(q_cx - cx_s) * 0.25
+
+                                    dist_to_a = tag_dist(a)
+                                    closer_exists = any(
+                                        qt != a and tag_dist(qt) < dist_to_a
+                                        for qt in box_q_tags
+                                    )
+                                    if closer_exists:
+                                        continue
+                                box_texts.append(sibling)
 
                     if box_texts:
                         # Prioritize actual PDF markup annotation text over underlying background sheet layer text
@@ -355,7 +380,7 @@ def extract_rfi(pdf_path, original_filename):
                         unique_box_texts = []
                         for bt in box_texts:
                             bt_text = bt['text'].strip()
-                            if not bt_text:
+                            if not bt_text or len(bt_text) < 5 or re.match(r'^[\d\.\-\s]+$', bt_text):
                                 continue
                             is_dup = False
                             for ub in unique_box_texts:
@@ -378,7 +403,12 @@ def extract_rfi(pdf_path, original_filename):
                         desc = ' '.join(t['text'].strip() for t in unique_box_texts)
                     else:
                         # Fallback: pick closest single block (best_annot) directly associated with Q tag
-                        desc = str(best_annot.get('text', ''))
+                        cand_text = str(best_annot.get('text', '')).strip()
+                        if len(cand_text) < 5 or re.match(r'^[\d\.\-\s]+$', cand_text):
+                            cand_text = ''
+                        elif best_annot:
+                            used_annot_descs.add((round(best_annot['x0'], 1), round(best_annot['y0'], 1), best_annot['text'][:40]))
+                        desc = cand_text
 
                     desc = clean_duplicate_sentences(desc)
 
@@ -419,7 +449,7 @@ def extract_rfi(pdf_path, original_filename):
                             end_pos = matches[i + 1].start() if i + 1 < len(matches) else len(text)
                             sub_desc = text[start_pos:end_pos].strip()
                             sub_desc = re.sub(r'^[)\]\.\:\-\/\>\s]+', '', sub_desc).strip()
-                            if sub_desc:
+                            if sub_desc and len(sub_desc) >= 5 and not re.match(r'^[\d\.\-\s]+$', sub_desc):
                                 desc_list.append((f"Q{clean_num}", sub_desc))
 
                     for rfi_num, desc in desc_list:
@@ -556,59 +586,13 @@ def extract_rfi(pdf_path, original_filename):
 
         doc.close()
 
-        # 4. Cleanup and Deduplicate across the whole document
-        desc_owners = {}
-        for r in rfis:
-            rfi_num = r['rfiNumber']
-            desc = r['description'].strip()
-            if desc:
-                if desc not in desc_owners:
-                    desc_owners[desc] = set()
-                desc_owners[desc].add(rfi_num)
-
-        unique_rfis = {}
+        # Preserve all extracted RFIs in PDF order without duplicate stripping
+        final_rfis = []
         for r in rfis:
             r.pop('_rect', None)
-            rfi_num = r['rfiNumber']
-            desc = r['description'].strip()
+            if (r.get('description') or '').strip():
+                final_rfis.append(r)
 
-            if not desc:
-                score = -20000
-            else:
-                # Prefer descriptions between 20 and 500 characters (typical RFI callout size)
-                # Penalize giant runaway text blocks (>500 chars) that grab sheet notes
-                if len(desc) > 500:
-                    score = 500 - (len(desc) - 500)
-                else:
-                    score = len(desc)
-
-                # Penalize descriptions claimed by multiple different RFI numbers
-                if len(desc_owners.get(desc, set())) > 1:
-                    score -= 10000
-
-            if rfi_num not in unique_rfis:
-                unique_rfis[rfi_num] = {'r': r, 'score': score}
-            else:
-                existing_r = unique_rfis[rfi_num]['r']
-                existing_desc = existing_r['description'].strip().lower()
-                current_desc = desc.lower()
-                
-                # Preserve both if they have completely different valid descriptions (e.g. drafter typo on drawing)
-                if len(current_desc) > 20 and len(existing_desc) > 20:
-                    if current_desc not in existing_desc and existing_desc not in current_desc:
-                        counter = 2
-                        new_rfi_num = f"{rfi_num} ({counter})"
-                        while new_rfi_num in unique_rfis:
-                            counter += 1
-                            new_rfi_num = f"{rfi_num} ({counter})"
-                        r['rfiNumber'] = new_rfi_num
-                        unique_rfis[new_rfi_num] = {'r': r, 'score': score}
-                        continue
-
-                if score > unique_rfis[rfi_num]['score']:
-                    unique_rfis[rfi_num] = {'r': r, 'score': score}
-
-        final_rfis = [v['r'] for v in unique_rfis.values()]
         print(json.dumps({"success": True, "rfis": final_rfis}))
 
     except Exception as e:

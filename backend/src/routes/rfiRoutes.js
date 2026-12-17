@@ -16,7 +16,7 @@ const {
     updateRfiStatus,
     uploadRfiResponseAttachment,
     deleteRfiResponseAttachment,
-    deleteRfiQuestion,
+    deleteRfiQuestion, updateRfiQuestion, reorderRfiQuestions,
     viewRfiPdf,
     viewRfiAttachment,
 } = require('../controllers/rfiController');
@@ -88,6 +88,8 @@ router.post('/:id/response/:rfiIndex/attachment', requirePermission('editor'), u
 router.delete('/:id/response/:rfiIndex/attachment', requirePermission('editor'), deleteRfiResponseAttachment);
 
 // Delete single question from an RFI extraction (editor + admin)
+router.patch('/:id/questions/reorder', requirePermission('editor'), reorderRfiQuestions);
+router.patch('/:id/question/:rfiIndex', requirePermission('editor'), updateRfiQuestion);
 router.delete('/:id/question/:rfiIndex', requirePermission('editor'), deleteRfiQuestion);
 router.delete('/:id/questions/:rfiIndex', requirePermission('editor'), deleteRfiQuestion);
 

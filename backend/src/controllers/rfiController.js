@@ -804,6 +804,84 @@ exports.deleteRfiQuestion = async (req, res) => {
         res.status(500).json({ error: 'Failed to delete question.' });
     }
 };
+
+// Update a specific question (rfiNumber, description, clientRfiNumber, etc.) in an RFI extraction
+exports.updateRfiQuestion = async (req, res) => {
+    const { projectId, id, rfiIndex } = req.params;
+    const idx = parseInt(rfiIndex, 10);
+
+    if (isNaN(idx) || idx < 0) {
+        return res.status(400).json({ error: 'Invalid rfiIndex.' });
+    }
+
+    try {
+        const extraction = await RfiExtraction.findOne({ _id: id, projectId });
+        if (!extraction) return res.status(404).json({ error: 'RFI extraction not found.' });
+
+        if (!extraction.rfis || !extraction.rfis[idx]) {
+            return res.status(404).json({ error: `RFI item at index ${idx} not found.` });
+        }
+
+        const allowedFields = ['rfiNumber', 'description', 'clientRfiNumber', 'response', 'remarks', 'priority', 'seqArea', 'status'];
+        for (const field of allowedFields) {
+            if (req.body[field] !== undefined) {
+                extraction.rfis[idx][field] = req.body[field];
+            }
+        }
+
+        await extraction.save();
+        await logActivity(getActorFromReq(req), 'RFI', `Updated RFI question #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+
+        res.json({
+            message: 'Question updated successfully.',
+            rfi: extraction.rfis[idx],
+            rfis: extraction.rfis
+        });
+    } catch (err) {
+        console.error('[RfiController] updateRfiQuestion error:', err);
+        res.status(500).json({ error: 'Failed to update question.' });
+    }
+};
+
+// Reorder questions inside an RFI extraction (persisted so Excel export follows the exact order)
+exports.reorderRfiQuestions = async (req, res) => {
+    const { projectId, id } = req.params;
+    const { fromIndex, toIndex } = req.body || {};
+
+    const from = parseInt(fromIndex, 10);
+    const to = parseInt(toIndex, 10);
+
+    if (isNaN(from) || isNaN(to) || from < 0 || to < 0) {
+        return res.status(400).json({ error: 'Invalid fromIndex or toIndex.' });
+    }
+
+    try {
+        const extraction = await RfiExtraction.findOne({ _id: id, projectId });
+        if (!extraction) return res.status(404).json({ error: 'RFI extraction not found.' });
+
+        const list = (extraction.rfis || []).map(r => (typeof r.toObject === 'function' ? r.toObject() : r));
+        if (from >= list.length || to >= list.length) {
+            return res.status(400).json({ error: 'Index out of bounds.' });
+        }
+
+        if (from !== to) {
+            const [moved] = list.splice(from, 1);
+            list.splice(to, 0, moved);
+            extraction.set('rfis', list);
+            extraction.markModified('rfis');
+            await extraction.save();
+            await logActivity(getActorFromReq(req), 'RFI', `Reordered RFI questions in ${extraction.originalFileName}`);
+        }
+
+        res.json({
+            message: 'Questions reordered successfully.',
+            rfis: extraction.rfis
+        });
+    } catch (err) {
+        console.error('[RfiController] reorderRfiQuestions error:', err);
+        res.status(500).json({ error: 'Failed to reorder questions.' });
+    }
+};
 exports.viewRfiPdf = async (req, res) => {
     const { projectId, id } = req.params;
     const adminId = req.principal.adminId;

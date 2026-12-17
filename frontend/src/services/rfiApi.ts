@@ -192,3 +192,50 @@ export const deleteRfiQuestion = async (
     }
     return res.json();
 };
+
+export const updateRfiQuestion = async (
+    projectId: string,
+    extractionId: string,
+    rfiIndex: number,
+    payload: {
+        rfiNumber?: string;
+        description?: string;
+        clientRfiNumber?: string;
+        response?: string;
+        remarks?: string;
+        priority?: string;
+        seqArea?: string;
+        status?: string;
+    }
+) => {
+    const res = await fetch(`${BASE}/rfis/${String(projectId)}/${String(extractionId)}/question/${rfiIndex}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to update question');
+    }
+    return res.json();
+};
+
+export const reorderRfiQuestions = async (
+    projectId: string,
+    extractionId: string,
+    fromIndex: number,
+    toIndex: number
+) => {
+    const res = await fetch(`${BASE}/rfis/${String(projectId)}/${String(extractionId)}/questions/reorder`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ fromIndex, toIndex }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to reorder questions');
+    }
+    return res.json();
+};

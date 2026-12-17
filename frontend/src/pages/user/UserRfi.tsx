@@ -11,6 +11,8 @@ import {
     uploadRfiResponseAttachment,
     deleteRfiResponseAttachment,
     deleteRfiQuestion,
+    updateRfiQuestion,
+    reorderRfiQuestions,
     getRfiAttachmentUrl
 } from '../../services/rfiApi';
 import { useAuth } from '../../context/AuthContext';
@@ -103,6 +105,12 @@ export default function UserRfi() {
     const [selectedSequences, setSelectedSequences] = useState<string[]>([]);
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
     const [sequenceFilter, setSequenceFilter] = useState('');
+    const [draggedQuestion, setDraggedQuestion] = useState<{ extId: string; index: number } | null>(null);
+    const [dragOverQuestion, setDragOverQuestion] = useState<{ extId: string; index: number } | null>(null);
+    const [editingQuestionKey, setEditingQuestionKey] = useState<string | null>(null);
+    const [editRfiNumber, setEditRfiNumber] = useState('');
+    const [editDescription, setEditDescription] = useState('');
+    const [savingQuestionEdit, setSavingQuestionEdit] = useState(false);
 
     useEffect(() => {
         (async () => {
@@ -1062,9 +1070,62 @@ export default function UserRfi() {
                                                         const dClient = clientRfiEdits[key] ?? rfi.clientRfiNumber ?? '';
                                                         const isSaving = savingResponse[key] || false;
                                                         const justSaved = savedResponse[key] || false;
+                                                        const isEditingQ = editingQuestionKey === key;
+                                                        const isDragTarget = dragOverQuestion?.extId === ext._id && dragOverQuestion?.index === i;
+                                                        const pid = String(selectedProject._id || selectedProject.id);
                                                         return (
-                                                            <div key={i} style={{ background: '#f8fafc', padding: '16px 20px 24px 46px' }}>
-                                                                <div style={{ position: 'relative', background: 'white', border: '1px solid #e2e8f0', borderRadius: 10, padding: canEdit ? '16px 36px 16px 16px' : 16, display: 'grid', gridTemplateColumns: '70px 1.2fr 130px 1fr 1fr 80px', gap: 14, alignItems: 'start' }}>
+                                                            <div
+                                                                key={rfi._id || i}
+                                                                draggable={canEdit && !isEditingQ}
+                                                                onDragStart={(e) => {
+                                                                    if (!canEdit || isEditingQ) return;
+                                                                    setDraggedQuestion({ extId: ext._id, index: i });
+                                                                    e.dataTransfer.effectAllowed = 'move';
+                                                                }}
+                                                                onDragOver={(e) => {
+                                                                    if (!draggedQuestion || draggedQuestion.extId !== ext._id) return;
+                                                                    e.preventDefault();
+                                                                    setDragOverQuestion({ extId: ext._id, index: i });
+                                                                }}
+                                                                onDragLeave={() => {
+                                                                    if (isDragTarget) setDragOverQuestion(null);
+                                                                }}
+                                                                onDrop={async (e) => {
+                                                                    e.preventDefault();
+                                                                    if (!draggedQuestion || draggedQuestion.extId !== ext._id) return;
+                                                                    const fromIdx = draggedQuestion.index;
+                                                                    const toIdx = i;
+                                                                    setDraggedQuestion(null);
+                                                                    setDragOverQuestion(null);
+                                                                    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+
+                                                                    setExtractions(prev => prev.map(item => {
+                                                                        if (item._id !== ext._id) return item;
+                                                                        const nextRfis = [...(item.rfis || [])];
+                                                                        const [moved] = nextRfis.splice(fromIdx, 1);
+                                                                        nextRfis.splice(toIdx, 0, moved);
+                                                                        return { ...item, rfis: nextRfis };
+                                                                    }));
+
+                                                                    try {
+                                                                        await reorderRfiQuestions(pid, ext._id, fromIdx, toIdx);
+                                                                    } catch (err: any) {
+                                                                        showMessage('Error', err?.message || 'Failed to reorder questions', 'error');
+                                                                        loadExtractions(true);
+                                                                    }
+                                                                }}
+                                                                onDragEnd={() => {
+                                                                    setDraggedQuestion(null);
+                                                                    setDragOverQuestion(null);
+                                                                }}
+                                                                style={{ background: '#f8fafc', padding: '16px 20px 24px 46px' }}
+                                                            >
+                                                                <div style={{ position: 'relative', background: isDragTarget ? '#eff6ff' : 'white', border: isDragTarget ? '2px dashed #2563eb' : '1px solid #e2e8f0', borderRadius: 10, padding: canEdit ? '16px 36px 16px 14px' : 16, display: 'grid', gridTemplateColumns: canEdit ? '22px 76px 1.2fr 130px 1fr 1fr 80px' : '70px 1.2fr 130px 1fr 1fr 80px', gap: 14, alignItems: 'start' }}>
+                                                                    {canEdit && (
+                                                                        <div title="Drag to reorder question" style={{ cursor: 'grab', color: '#94a3b8', userSelect: 'none', fontSize: 15, lineHeight: '24px', textAlign: 'center' }}>
+                                                                            ⋮⋮
+                                                                        </div>
+                                                                    )}
                                                                     {canEdit && (
                                                                         <button
                                                                             type="button"
@@ -1107,10 +1168,78 @@ export default function UserRfi() {
                                                                             ✕
                                                                         </button>
                                                                     )}
-                                                                    <div style={{ fontSize: 12, fontWeight: 800, background: '#2563eb', color: 'white', borderRadius: 6, padding: '4px 8px', textAlign: 'center' }}>{rfi.rfiNumber}</div>
+                                                                    {isEditingQ ? (
+                                                                        <input
+                                                                            type="text"
+                                                                            value={editRfiNumber}
+                                                                            onChange={e => setEditRfiNumber(e.target.value)}
+                                                                            style={{ width: '100%', fontSize: 12, fontWeight: 700, padding: '4px 6px', borderRadius: 6, border: '1px solid #2563eb', textAlign: 'center' }}
+                                                                        />
+                                                                    ) : (
+                                                                        <div style={{ fontSize: 12, fontWeight: 800, background: '#2563eb', color: 'white', borderRadius: 6, padding: '4px 8px', textAlign: 'center' }}>{rfi.rfiNumber}</div>
+                                                                    )}
                                                                     <div>
-                                                                        <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Description</div>
-                                                                        <div style={{ fontSize: 12, color: '#1e293b', lineHeight: 1.5 }}>{rfi.description}</div>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                                            <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Description</div>
+                                                                            {canEdit && !isEditingQ && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => {
+                                                                                        setEditingQuestionKey(key);
+                                                                                        setEditRfiNumber(rfi.rfiNumber || '');
+                                                                                        setEditDescription(rfi.description || '');
+                                                                                    }}
+                                                                                    style={{ fontSize: 11, fontWeight: 600, color: '#2563eb', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}
+                                                                                >
+                                                                                    Edit
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                        {isEditingQ ? (
+                                                                            <div>
+                                                                                <textarea
+                                                                                    value={editDescription}
+                                                                                    onChange={e => setEditDescription(e.target.value)}
+                                                                                    rows={4}
+                                                                                    style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #2563eb', resize: 'vertical', lineHeight: 1.5 }}
+                                                                                />
+                                                                                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        disabled={savingQuestionEdit}
+                                                                                        onClick={async () => {
+                                                                                            setSavingQuestionEdit(true);
+                                                                                            try {
+                                                                                                const res = await updateRfiQuestion(pid, ext._id, i, {
+                                                                                                    rfiNumber: editRfiNumber.trim(),
+                                                                                                    description: editDescription.trim(),
+                                                                                                });
+                                                                                                setExtractions(prev => prev.map(item =>
+                                                                                                    item._id === ext._id ? { ...item, rfis: res.rfis || item.rfis } : item
+                                                                                                ));
+                                                                                                setEditingQuestionKey(null);
+                                                                                            } catch (err: any) {
+                                                                                                showMessage('Error', err?.message || 'Failed to update question', 'error');
+                                                                                            } finally {
+                                                                                                setSavingQuestionEdit(false);
+                                                                                            }
+                                                                                        }}
+                                                                                        style={{ background: '#2563eb', color: 'white', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                                                                                    >
+                                                                                        {savingQuestionEdit ? '...' : 'Save'}
+                                                                                    </button>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() => setEditingQuestionKey(null)}
+                                                                                        style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }}
+                                                                                    >
+                                                                                        Cancel
+                                                                                    </button>
+                                                                                </div>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <div style={{ fontSize: 12, color: '#1e293b', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{rfi.description}</div>
+                                                                        )}
                                                                     </div>
                                                                     <div>
                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Client RFI #</div>

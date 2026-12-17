@@ -68,6 +68,8 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
     
     const [cdrfiData, setCdrfiData] = useState<any[]>([]);
     const [rfiData, setRfiData] = useState<any[]>([]);
+    const [dragRowIdx, setDragRowIdx] = useState<number | null>(null);
+    const [dragOverRowIdx, setDragOverRowIdx] = useState<number | null>(null);
     
     // Auto fetch state
     // removed autoFetchData to fix TS error
@@ -335,6 +337,7 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 <table className="excel-table" style={{ width: '100%', minWidth: 'max-content', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr>
+                                        {editMode && <th style={{ width: 34, minWidth: 34 }}></th>}
                                         <th style={{ width: 130, minWidth: 130, position: 'sticky', left: 0, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>CALDIM SK</th>
                                         <th style={{ width: 130, minWidth: 130, position: 'sticky', left: 130, zIndex: 10, background: 'var(--color-bg-card, #1e2533)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>CLIENT RFI</th>
                                         <th style={{ minWidth: 110 }}>STATUS</th>
@@ -349,7 +352,46 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 </thead>
                                 <tbody>
                                     {rfiData.map((row, idx) => (
-                                        <tr key={idx}>
+                                        <tr
+                                            key={idx}
+                                            draggable={editMode}
+                                            onDragStart={(e) => {
+                                                if (!editMode) return;
+                                                setDragRowIdx(idx);
+                                                e.dataTransfer.effectAllowed = 'move';
+                                            }}
+                                            onDragOver={(e) => {
+                                                if (!editMode || dragRowIdx === null) return;
+                                                e.preventDefault();
+                                                setDragOverRowIdx(idx);
+                                            }}
+                                            onDrop={(e) => {
+                                                e.preventDefault();
+                                                if (!editMode || dragRowIdx === null || dragRowIdx === idx) {
+                                                    setDragRowIdx(null);
+                                                    setDragOverRowIdx(null);
+                                                    return;
+                                                }
+                                                const next = [...rfiData];
+                                                const [moved] = next.splice(dragRowIdx, 1);
+                                                next.splice(idx, 0, moved);
+                                                setRfiData(next);
+                                                setDragRowIdx(null);
+                                                setDragOverRowIdx(null);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDragRowIdx(null);
+                                                setDragOverRowIdx(null);
+                                            }}
+                                            style={{
+                                                borderTop: dragOverRowIdx === idx ? '2px solid #2563eb' : undefined,
+                                            }}
+                                        >
+                                            {editMode && (
+                                                <td style={{ textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none' }} title="Drag to reorder">
+                                                    ⋮⋮
+                                                </td>
+                                            )}
                                             <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimSk || row.rfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].caldimSk = e.target.value; nd[idx].rfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td style={{ position: 'sticky', left: 130, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientRfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].clientRfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
                                             <td>
@@ -392,6 +434,7 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 <table className="excel-table" style={{ width: '100%', minWidth: 'max-content', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr>
+                                        {editMode && <th style={{ width: 34, minWidth: 34 }}></th>}
                                         <th style={{ width: 140, minWidth: 140, position: 'sticky', left: 0, zIndex: 10, background: 'var(--color-bg-card, #1e2533)' }}>CALDIM CDRFI</th>
                                         <th style={{ width: 140, minWidth: 140, position: 'sticky', left: 140, zIndex: 10, background: 'var(--color-bg-card, #1e2533)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}>CLIENT CDRFI</th>
                                         <th style={{ minWidth: 110 }}>STATUS</th>
@@ -406,7 +449,46 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                 </thead>
                                 <tbody>
                                     {cdrfiData.map((row, idx) => (
-                                        <tr key={idx}>
+                                        <tr
+                                            key={idx}
+                                            draggable={editMode}
+                                            onDragStart={(e) => {
+                                                if (!editMode) return;
+                                                setDragRowIdx(idx);
+                                                e.dataTransfer.effectAllowed = 'move';
+                                            }}
+                                            onDragOver={(e) => {
+                                                if (!editMode || dragRowIdx === null) return;
+                                                e.preventDefault();
+                                                setDragOverRowIdx(idx);
+                                            }}
+                                            onDrop={(e) => {
+                                                e.preventDefault();
+                                                if (!editMode || dragRowIdx === null || dragRowIdx === idx) {
+                                                    setDragRowIdx(null);
+                                                    setDragOverRowIdx(null);
+                                                    return;
+                                                }
+                                                const next = [...cdrfiData];
+                                                const [moved] = next.splice(dragRowIdx, 1);
+                                                next.splice(idx, 0, moved);
+                                                setCdrfiData(next);
+                                                setDragRowIdx(null);
+                                                setDragOverRowIdx(null);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDragRowIdx(null);
+                                                setDragOverRowIdx(null);
+                                            }}
+                                            style={{
+                                                borderTop: dragOverRowIdx === idx ? '2px solid #2563eb' : undefined,
+                                            }}
+                                        >
+                                            {editMode && (
+                                                <td style={{ textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none' }} title="Drag to reorder">
+                                                    ⋮⋮
+                                                </td>
+                                            )}
                                             <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].caldimCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td style={{ position: 'sticky', left: 140, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].clientCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
                                             <td>

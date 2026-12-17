@@ -6,6 +6,8 @@ const rfiItemSchema = new mongoose.Schema({
     description: String,
     response: { type: String, default: '' },
     status: { type: String, default: 'OPEN' }, // OPEN | CLOSED
+    priority: { type: String, default: '' },
+    seqArea: { type: String, default: '' },
     remarks: { type: String, default: '' },
     skNumber: { type: String, default: '' },
     sentOn: { type: Date, default: Date.now },

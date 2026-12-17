@@ -6,7 +6,9 @@ import {
     listRfiExtractions,
     getRfiExcelDownloadUrl,
     deleteRfiExtraction,
-    getRfiAttachmentUrl
+    getRfiAttachmentUrl,
+    updateRfiQuestion,
+    reorderRfiQuestions
 } from '../services/rfiApi';
 import { IconUpload, IconTrash } from './Icons';
 import { isFullAccessUser } from '../types';
@@ -39,6 +41,12 @@ export default function RfiExtractionPanel({
     const [sequenceFilter, setSequenceFilter] = useState('');
     const [selectedSequences, setSelectedSequences] = useState<string[]>([]);
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    const [draggedQuestion, setDraggedQuestion] = useState<{ extId: string; index: number } | null>(null);
+    const [dragOverQuestion, setDragOverQuestion] = useState<{ extId: string; index: number } | null>(null);
+    const [editingKey, setEditingKey] = useState<string | null>(null);
+    const [editRfiNumber, setEditRfiNumber] = useState('');
+    const [editDescription, setEditDescription] = useState('');
+    const [savingEdit, setSavingEdit] = useState(false);
     
     const { showMessage, showConfirm } = useMessage();
 
@@ -553,25 +561,113 @@ export default function RfiExtractionPanel({
                                                         <table style={{ margin: 0, background: 'white', border: '1px solid #e1e4e8', borderRadius: 4 }}>
                                                             <thead style={{ background: '#f6f8fa' }}>
                                                                 <tr>
+                                                                    {canUpload && !searchTerm && <th style={{ width: 32 }} title="Drag to reorder"></th>}
                                                                     <th>RFI # {searchTerm && <span style={{ color: 'var(--color-primary)', fontWeight: 'normal', fontSize: 11 }}>({rfiMatches.length} matches)</span>}</th>
                                                                     <th>Description</th>
                                                                     <th>Client RFI #</th>
                                                                     <th>Response</th>
                                                                     <th>Status</th>
+                                                                    {canUpload && <th style={{ width: 80 }}>Edit</th>}
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
-                                                                {rfiMatches.map((rfi: any, idx: number) => (
-                                                                    <tr key={idx}>
-                                                                        <td style={{ width: 80, fontWeight: 'bold' }}>{rfi.rfiNumber}</td>
-                                                                        <td style={{ whiteSpace: 'pre-wrap' }}>{rfi.description}</td>
+                                                                {rfiMatches.map((rfi: any, idx: number) => {
+                                                                    const realIdx = ext.rfis.indexOf(rfi);
+                                                                    const rowKey = `${ext._id}:${realIdx}`;
+                                                                    const isEditing = editingKey === rowKey;
+                                                                    const isDragTarget = dragOverQuestion?.extId === ext._id && dragOverQuestion?.index === realIdx;
+                                                                    return (
+                                                                    <tr
+                                                                        key={rfi._id || idx}
+                                                                        draggable={canUpload && !searchTerm && !isEditing}
+                                                                        onDragStart={(e) => {
+                                                                            if (!canUpload || searchTerm || isEditing) return;
+                                                                            setDraggedQuestion({ extId: ext._id, index: realIdx });
+                                                                            e.dataTransfer.effectAllowed = 'move';
+                                                                        }}
+                                                                        onDragOver={(e) => {
+                                                                            if (!draggedQuestion || draggedQuestion.extId !== ext._id) return;
+                                                                            e.preventDefault();
+                                                                            setDragOverQuestion({ extId: ext._id, index: realIdx });
+                                                                        }}
+                                                                        onDragLeave={() => {
+                                                                            if (isDragTarget) setDragOverQuestion(null);
+                                                                        }}
+                                                                        onDrop={async (e) => {
+                                                                            e.preventDefault();
+                                                                            if (!draggedQuestion || draggedQuestion.extId !== ext._id) return;
+                                                                            const fromIdx = draggedQuestion.index;
+                                                                            const toIdx = realIdx;
+                                                                            setDraggedQuestion(null);
+                                                                            setDragOverQuestion(null);
+                                                                            if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+
+                                                                            // Optimistically reorder in UI
+                                                                            setExtractions(prev => prev.map(item => {
+                                                                                if (item._id !== ext._id) return item;
+                                                                                const nextRfis = [...(item.rfis || [])];
+                                                                                const [moved] = nextRfis.splice(fromIdx, 1);
+                                                                                nextRfis.splice(toIdx, 0, moved);
+                                                                                return { ...item, rfis: nextRfis };
+                                                                            }));
+
+                                                                            try {
+                                                                                await reorderRfiQuestions(projectId, ext._id, fromIdx, toIdx);
+                                                                            } catch (err: any) {
+                                                                                showMessage('Error', err?.message || 'Failed to save question order', 'error');
+                                                                                fetchExtractions(true);
+                                                                            }
+                                                                        }}
+                                                                        onDragEnd={() => {
+                                                                            setDraggedQuestion(null);
+                                                                            setDragOverQuestion(null);
+                                                                        }}
+                                                                        style={{
+                                                                            borderTop: isDragTarget ? '2px solid #2563eb' : undefined,
+                                                                            background: isDragTarget ? '#eff6ff' : undefined,
+                                                                        }}
+                                                                    >
+                                                                        {canUpload && !searchTerm && (
+                                                                            <td
+                                                                                title="Drag to reorder"
+                                                                                style={{ width: 32, textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none', fontSize: 14 }}
+                                                                            >
+                                                                                ⋮⋮
+                                                                            </td>
+                                                                        )}
+                                                                        <td style={{ width: 90, fontWeight: 'bold' }}>
+                                                                            {isEditing ? (
+                                                                                <input
+                                                                                    type="text"
+                                                                                    className="form-control"
+                                                                                    style={{ padding: '4px 6px', fontSize: 12, width: 75 }}
+                                                                                    value={editRfiNumber}
+                                                                                    onChange={e => setEditRfiNumber(e.target.value)}
+                                                                                />
+                                                                            ) : (
+                                                                                rfi.rfiNumber
+                                                                            )}
+                                                                        </td>
+                                                                        <td style={{ whiteSpace: 'pre-wrap' }}>
+                                                                            {isEditing ? (
+                                                                                <textarea
+                                                                                    rows={3}
+                                                                                    className="form-control"
+                                                                                    style={{ padding: '6px 8px', fontSize: 12.5, width: '100%', minWidth: 280, resize: 'vertical', lineHeight: 1.4 }}
+                                                                                    value={editDescription}
+                                                                                    onChange={e => setEditDescription(e.target.value)}
+                                                                                />
+                                                                            ) : (
+                                                                                rfi.description
+                                                                            )}
+                                                                        </td>
                                                                         <td style={{ color: 'var(--color-text-secondary)', fontWeight: 600 }}>{rfi.clientRfiNumber || '-'}</td>
                                                                         <td style={{ whiteSpace: 'pre-wrap', color: 'var(--color-text-secondary)' }}>
                                                                             {rfi.response || '-'}
                                                                             {rfi.responseAttachmentUrl && (
                                                                                 <div style={{ marginTop: 4 }}>
                                                                                     <a 
-                                                                                        href={getRfiAttachmentUrl(projectId, ext._id, ext.rfis.indexOf(rfi), rfi.responseAttachmentUrl)} 
+                                                                                        href={getRfiAttachmentUrl(projectId, ext._id, realIdx, rfi.responseAttachmentUrl)} 
                                                                                         target="_blank" 
                                                                                         rel="noreferrer"
                                                                                         style={{ fontSize: 11, color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}
@@ -599,8 +695,61 @@ export default function RfiExtractionPanel({
                                                                                 </span>
                                                                             )}
                                                                         </td>
+                                                                        {canUpload && (
+                                                                            <td style={{ whiteSpace: 'nowrap' }}>
+                                                                                {isEditing ? (
+                                                                                    <div style={{ display: 'flex', gap: 4 }}>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            className="btn btn-primary btn-sm"
+                                                                                            disabled={savingEdit}
+                                                                                            onClick={async () => {
+                                                                                                setSavingEdit(true);
+                                                                                                try {
+                                                                                                    const res = await updateRfiQuestion(projectId, ext._id, realIdx, {
+                                                                                                        rfiNumber: editRfiNumber.trim(),
+                                                                                                        description: editDescription.trim(),
+                                                                                                    });
+                                                                                                    setExtractions(prev => prev.map(item =>
+                                                                                                        item._id === ext._id ? { ...item, rfis: res.rfis || item.rfis } : item
+                                                                                                    ));
+                                                                                                    setEditingKey(null);
+                                                                                                } catch (err: any) {
+                                                                                                    showMessage('Error', err?.message || 'Failed to update question', 'error');
+                                                                                                } finally {
+                                                                                                    setSavingEdit(false);
+                                                                                                }
+                                                                                            }}
+                                                                                        >
+                                                                                            {savingEdit ? '...' : 'Save'}
+                                                                                        </button>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            className="btn btn-ghost btn-sm"
+                                                                                            onClick={() => setEditingKey(null)}
+                                                                                        >
+                                                                                            Cancel
+                                                                                        </button>
+                                                                                    </div>
+                                                                                ) : (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="btn btn-ghost btn-sm"
+                                                                                        title="Edit question"
+                                                                                        onClick={() => {
+                                                                                            setEditingKey(rowKey);
+                                                                                            setEditRfiNumber(rfi.rfiNumber || '');
+                                                                                            setEditDescription(rfi.description || '');
+                                                                                        }}
+                                                                                    >
+                                                                                        Edit
+                                                                                    </button>
+                                                                                )}
+                                                                            </td>
+                                                                        )}
                                                                     </tr>
-                                                                ))}
+                                                                    );
+                                                                })}
                                                             </tbody>
                                                         </table>
                                                     </div>
