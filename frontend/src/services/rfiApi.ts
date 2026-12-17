@@ -208,6 +208,7 @@ export const updateRfiQuestion = async (
         priority?: string;
         seqArea?: string;
         status?: string;
+        receivedDate?: string;
     }
 ) => {
     const res = await fetch(`${BASE}/rfis/${String(projectId)}/${String(extractionId)}/question/${rfiIndex}`, {

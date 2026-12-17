@@ -20,6 +20,7 @@ jobs:
           port: ${{ secrets.VPS_PORT || 22 }}
           timeout: 60s
           command_timeout: 15m
+          script_stop: true
           envs: GITHUB_TOKEN
           script: |
              set -e
