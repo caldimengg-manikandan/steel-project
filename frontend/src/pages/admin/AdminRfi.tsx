@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { adminListProjects } from '../../services/projectApi';
 import { formatDate } from '../../utils/dateUtils';
+import DateInput from '../../components/DateInput';
 import {
     listRfiExtractions,
     uploadRfiDrawing,
@@ -108,6 +109,8 @@ export default function AdminRfi() {
     const [selectedSequences, setSelectedSequences] = useState<string[]>([]);
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
     const [sequenceFilter, setSequenceFilter] = useState('');
+    const [sentDate, setSentDate] = useState(() => new Date().toISOString().split('T')[0]);
+    const [receivedDateEdits, setReceivedDateEdits] = useState<Record<string, string>>({});
     const [draggedQuestion, setDraggedQuestion] = useState<{ extId: string; index: number } | null>(null);
     const [dragOverQuestion, setDragOverQuestion] = useState<{ extId: string; index: number } | null>(null);
     const [editingQuestionKey, setEditingQuestionKey] = useState<string | null>(null);
@@ -282,7 +285,7 @@ export default function AdminRfi() {
             const executing = new Set<Promise<any>>();
             const combinedSequences = Array.from(new Set([...selectedCategories, ...selectedSequences]));
             for (const chunk of chunks) {
-                const p = uploadRfiDrawing(projectId, chunk, undefined, combinedSequences)
+                const p = uploadRfiDrawing(projectId, chunk, undefined, combinedSequences, sentDate)
                     .then(() => loadExtractions(true));
                 executing.add(p);
                 p.finally(() => executing.delete(p));
@@ -319,7 +322,7 @@ export default function AdminRfi() {
         });
     };
 
-    const handleSaveResponse = async (extractionId: string, rfiIndex: number, responseText: string, remarksText: string, clientRfiNo: string) => {
+    const handleSaveResponse = async (extractionId: string, rfiIndex: number, responseText: string, remarksText: string, clientRfiNo: string, receivedDate?: string) => {
         const key = `${extractionId}_${rfiIndex}`;
         setSavingResponse(prev => ({ ...prev, [key]: true }));
         try {
@@ -329,7 +332,8 @@ export default function AdminRfi() {
                 rfiIndex,
                 responseText,
                 remarksText,
-                clientRfiNo
+                clientRfiNo,
+                receivedDate
             );
             // Update local extractions state so the saved value is reflected
             setExtractions(prev => prev.map(ext => {
@@ -358,7 +362,7 @@ export default function AdminRfi() {
                 rfiIndex,
                 file
             );
-            // Update local extractions state
+            // Update local extractions state without overwriting unsaved typed response
             setExtractions(prev => prev.map(ext => {
                 if (ext._id !== extractionId) return ext;
                 const updatedRfis = ext.rfis.map((rfi: any, i: number) =>
@@ -366,9 +370,6 @@ export default function AdminRfi() {
                 );
                 return { ...ext, rfis: updatedRfis };
             }));
-            if (resData.rfi?.response) {
-                setResponseEdits(prev => ({ ...prev, [key]: resData.rfi.response }));
-            }
             setSavedResponse(prev => ({ ...prev, [key]: true }));
             setTimeout(() => setSavedResponse(prev => ({ ...prev, [key]: false })), 2000);
         } catch (err: any) {
@@ -795,6 +796,28 @@ export default function AdminRfi() {
                                                     </div>
                                                 </div>
                                             )}
+
+                                            {/* Sent Date */}
+                                            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                                                <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                                                    Sent Date <span style={{ color: '#dc2626' }}>*</span>
+                                                </div>
+                                                <div style={{ width: 185 }}>
+                                                    <DateInput
+                                                        value={sentDate}
+                                                        onChange={(val) => setSentDate(val)}
+                                                        style={{
+                                                            padding: '7px 10px',
+                                                            borderRadius: 8,
+                                                            border: '1.5px solid #cbd5e1',
+                                                            fontSize: 13,
+                                                            fontWeight: 500,
+                                                            color: '#1e293b',
+                                                            background: '#f8fafc',
+                                                        }}
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -815,6 +838,10 @@ export default function AdminRfi() {
                                                 const hasSelection = selectedSequences.length > 0 || selectedCategories.length > 0;
                                                 if (!hasSelection) {
                                                     showMessage('Selection Required', 'Please select at least one Sequence or Category (General, Scope, Grids) before uploading.', 'error');
+                                                    return;
+                                                }
+                                                if (!sentDate) {
+                                                    showMessage('Sent Date Required', 'Please select a Sent Date before uploading.', 'error');
                                                     return;
                                                 }
                                                 doUpload(pendingFiles);
@@ -958,10 +985,12 @@ export default function AdminRfi() {
                                                             const rfiIndexInOriginal = parent.rfis.findIndex((r: any) => r._id === rfi._id);
                                                             const key = `${parent._id}_${rfiIndexInOriginal}`;
                                                             const isExp = expanded === key;
-                                                            const defaultResponse = rfi.response || (rfi.responseAttachmentName ? `[Attached]: ${rfi.responseAttachmentName}` : '');
+                                                            const defaultResponse = rfi.response || '';
                                                             const draftText = responseEdits[key] !== undefined ? responseEdits[key] : defaultResponse;
                                                             const draftRemarks = remarksEdits[key] ?? rfi.remarks ?? '';
                                                             const draftClientRfi = clientRfiEdits[key] ?? rfi.clientRfiNumber ?? '';
+                                                            const defaultReceived = rfi.closedOn ? new Date(rfi.closedOn).toISOString().split('T')[0] : '';
+                                                            const draftReceivedDate = receivedDateEdits[key] !== undefined ? receivedDateEdits[key] : defaultReceived;
                                                             const isSaving = savingResponse[key] || false;
                                                             const justSaved = savedResponse[key] || false;
                                                             const rfiStatusConfig: Record<string, any> = {
@@ -1068,6 +1097,20 @@ export default function AdminRfi() {
                                                                                 <div>
                                                                                     <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginBottom: 8 }}>Client RFI #</div>
                                                                                     <input type="text" value={draftClientRfi} onChange={(e) => setClientRfiEdits(prev => ({ ...prev, [key]: e.target.value }))} style={{ width: '100%', padding: '12px 16px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 14 }} placeholder="e.g. RFI-123" />
+                                                                                    <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginTop: 12, marginBottom: 8 }}>Received Date</div>
+                                                                                    <DateInput
+                                                                                        value={draftReceivedDate}
+                                                                                        onChange={async (val) => {
+                                                                                            setReceivedDateEdits(prev => ({ ...prev, [key]: val }));
+                                                                                            if (/^\d{4}-\d{2}-\d{2}$/.test(val) || val === '') {
+                                                                                                try {
+                                                                                                    const res = await updateRfiQuestion(String(selectedProject._id || selectedProject.id), parent._id, rfiIndexInOriginal, { receivedDate: val });
+                                                                                                    setExtractions(prev => prev.map(item => item._id === parent._id ? { ...item, rfis: res.rfis || item.rfis } : item));
+                                                                                                } catch { }
+                                                                                            }
+                                                                                        }}
+                                                                                        style={{ width: '100%', padding: '10px 14px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 14 }}
+                                                                                    />
                                                                                 </div>
                                                                                 <div>
                                                                                     <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginBottom: 8 }}>Response</div>
@@ -1081,7 +1124,7 @@ export default function AdminRfi() {
                                                                                         </div>
                                                                                     )}
                                                                                     <div style={{ marginTop: 14, display: 'flex', gap: 12 }}>
-                                                                                        <button onClick={() => handleSaveResponse(parent._id, rfiIndexInOriginal, draftText, draftRemarks, draftClientRfi)} style={{ background: justSaved ? '#22c55e' : '#2563eb', color: 'white', border: 'none', padding: '10px 24px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>{isSaving ? 'Saving...' : justSaved ? '✓ Saved' : 'Save Changes'}</button>
+                                                                                        <button onClick={() => handleSaveResponse(parent._id, rfiIndexInOriginal, draftText, draftRemarks, draftClientRfi, draftReceivedDate)} style={{ background: justSaved ? '#22c55e' : '#2563eb', color: 'white', border: 'none', padding: '10px 24px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>{isSaving ? 'Saving...' : justSaved ? '✓ Saved' : 'Save Changes'}</button>
                                                                                         <button onClick={() => document.getElementById(`att-${key}`)?.click()} style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '10px 18px', borderRadius: 8, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}><IconClip /> Attach PDF</button>
                                                                                         <input type="file" id={`att-${key}`} style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAttachmentUpload(parent._id, rfiIndexInOriginal, f); }} />
                                                                                     </div>
@@ -1150,10 +1193,12 @@ export default function AdminRfi() {
                                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                                                                         {ext.rfis.map((rfi: any, i: number) => {
                                                                             const key = `${ext._id}_${i}`;
-                                                                            const defaultResponse = rfi.response || (rfi.responseAttachmentName ? `[Attached]: ${rfi.responseAttachmentName}` : '');
+                                                                            const defaultResponse = rfi.response || '';
                                                                             const draftText = responseEdits[key] !== undefined ? responseEdits[key] : defaultResponse;
                                                                             const draftRemarks = remarksEdits[key] ?? rfi.remarks ?? '';
                                                                             const draftClientRfi = clientRfiEdits[key] ?? rfi.clientRfiNumber ?? '';
+                                                                            const defaultReceived = rfi.closedOn ? new Date(rfi.closedOn).toISOString().split('T')[0] : '';
+                                                                            const draftReceivedDate = receivedDateEdits[key] !== undefined ? receivedDateEdits[key] : defaultReceived;
                                                                             const isSaving = savingResponse[key] || false;
                                                                             const justSaved = savedResponse[key] || false;
                                                                             const isEditingQ = editingQuestionKey === key;
@@ -1211,7 +1256,7 @@ export default function AdminRfi() {
                                                                                         borderRadius: 10,
                                                                                         padding: '16px 36px 16px 14px',
                                                                                         display: 'grid',
-                                                                                        gridTemplateColumns: '22px 76px 1.2fr 130px 1fr 1fr 80px',
+                                                                                        gridTemplateColumns: '22px 76px 1.2fr 120px 1fr 1fr 155px 76px',
                                                                                         gap: 14,
                                                                                         alignItems: 'start',
                                                                                     }}
@@ -1362,7 +1407,7 @@ export default function AdminRfi() {
                                                                                             </div>
                                                                                         )}
                                                                                         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-                                                                                            <button onClick={() => handleSaveResponse(ext._id, i, draftText, draftRemarks, draftClientRfi)} style={{ background: justSaved ? '#22c55e' : '#2563eb', color: 'white', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>{isSaving ? '...' : justSaved ? 'OK' : 'Save'}</button>
+                                                                                            <button onClick={() => handleSaveResponse(ext._id, i, draftText, draftRemarks, draftClientRfi, draftReceivedDate)} style={{ background: justSaved ? '#22c55e' : '#2563eb', color: 'white', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>{isSaving ? '...' : justSaved ? 'OK' : 'Save'}</button>
                                                                                             <button onClick={() => document.getElementById(`att-${key}`)?.click()} style={{ background: '#f3f4f6', border: '1px solid #d1d5db', padding: '4px 8px', borderRadius: 4, fontSize: 11 }}><IconClip /></button>
                                                                                             <input type="file" id={`att-${key}`} style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAttachmentUpload(ext._id, i, f); }} />
                                                                                         </div>
@@ -1370,6 +1415,22 @@ export default function AdminRfi() {
                                                                                     <div>
                                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Remarks</div>
                                                                                         <textarea value={draftRemarks} onChange={(e) => setRemarksEdits(prev => ({ ...prev, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Received Date</div>
+                                                                                        <DateInput
+                                                                                            value={draftReceivedDate}
+                                                                                            onChange={async (val) => {
+                                                                                                setReceivedDateEdits(prev => ({ ...prev, [key]: val }));
+                                                                                                if (/^\d{4}-\d{2}-\d{2}$/.test(val) || val === '') {
+                                                                                                    try {
+                                                                                                        const res = await updateRfiQuestion(pid, ext._id, i, { receivedDate: val });
+                                                                                                        setExtractions(prev => prev.map(item => item._id === ext._id ? { ...item, rfis: res.rfis || item.rfis } : item));
+                                                                                                    } catch { }
+                                                                                                }
+                                                                                            }}
+                                                                                            style={{ width: '100%', fontSize: 12, padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db' }}
+                                                                                        />
                                                                                     </div>
                                                                                     <div>
                                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Status</div>

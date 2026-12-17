@@ -210,8 +210,13 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
 
     const formatDateCell = (val) => {
         if (!val) return '';
+        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+            const [y, m, d] = val.trim().split('-');
+            return `${m}/${d}/${y}`;
+        }
         const d = new Date(val);
-        return isNaN(d) ? String(val) : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+        if (isNaN(d)) return String(val);
+        return `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}/${d.getUTCFullYear()}`;
     };
 
     // ── Row rendering ─────────────────────────────────────────

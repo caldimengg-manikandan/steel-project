@@ -46,7 +46,7 @@ function mapRfiExtractionsToRows(rfiExtractions) {
                     clientRfiNumber: rfiObj.clientRfiNumber || '',
                     status: (rfiObj.status || 'OPEN').toUpperCase(),
                     priority: rfiObj.priority || '',
-                    sentDate: formatIsoDate(rfiObj.sentOn || ext.createdAt),
+                    sentDate: formatIsoDate(rfiObj.sentOn || ext.sentOn || ext.createdAt),
                     seqArea: rfiObj.seqArea || seqStr,
                     description: rfiObj.description || '',
                     response: rfiObj.response || '',

@@ -156,7 +156,10 @@ exports.runRfiExtraction = async (extractionId, fileRef) => {
             }
         }
 
-        doc.rfis = extractedRfis;
+        doc.rfis = extractedRfis.map(r => ({
+            ...r,
+            ...(doc.sentOn ? { sentOn: doc.sentOn } : {}),
+        }));
         doc.status = 'completed';
         await doc.save();
 

@@ -13,7 +13,14 @@ exports.uploadRfiDrawing = async (req, res) => {
     const { projectId } = req.params;
     const adminId = req.principal.adminId;
     const uploadedBy = req.principal.username;
-    const { localSavePath, sequences } = req.body;
+    const { localSavePath, sequences, sentDate, sentOn } = req.body;
+    const rawSent = sentDate || sentOn;
+    let parsedSentOn;
+    if (rawSent && String(rawSent).trim()) {
+        const s = String(rawSent).trim();
+        parsedSentOn = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00.000Z`) : new Date(s);
+        if (isNaN(parsedSentOn.getTime())) parsedSentOn = undefined;
+    }
 
     if (!req.files || req.files.length === 0) {
         return res.status(400).json({ error: 'No PDF files uploaded.' });
@@ -103,6 +110,7 @@ exports.uploadRfiDrawing = async (req, res) => {
             gridFsFileId: gridFsFileId,
             status: 'queued',
             sequences: sequences || [],
+            ...(parsedSentOn ? { sentOn: parsedSentOn } : {}),
         });
         createdExtractions.push(doc);
 
@@ -297,7 +305,7 @@ exports.updateRfiResponse = async (req, res) => {
             return res.status(404).json({ error: `RFI item at index ${idx} not found.` });
         }
 
-        const { response, remarks, clientRfiNumber, status: reqStatus } = req.body;
+        const { response, remarks, clientRfiNumber, status: reqStatus, receivedDate: reqReceivedDate, closedOn: reqClosedOn } = req.body;
         const reqResponse = response !== undefined ? response : extraction.rfis[idx].response;
         const reqRemarks = remarks !== undefined ? remarks : extraction.rfis[idx].remarks;
         const reqClientRfiNumber = clientRfiNumber !== undefined ? clientRfiNumber : extraction.rfis[idx].clientRfiNumber;
@@ -331,7 +339,16 @@ exports.updateRfiResponse = async (req, res) => {
         extraction.rfis[idx].clientRfiNumber = reqClientRfiNumber || '';
         extraction.rfis[idx].status = newStatus;
 
-        if (newStatus === 'CLOSED' && oldStatus !== 'CLOSED') {
+        if (reqReceivedDate !== undefined || reqClosedOn !== undefined) {
+            const rawRec = reqReceivedDate !== undefined ? reqReceivedDate : reqClosedOn;
+            if (rawRec && String(rawRec).trim()) {
+                const s = String(rawRec).trim();
+                const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00.000Z`) : new Date(s);
+                extraction.rfis[idx].closedOn = isNaN(d.getTime()) ? undefined : d;
+            } else {
+                extraction.rfis[idx].closedOn = undefined;
+            }
+        } else if (newStatus === 'CLOSED' && oldStatus !== 'CLOSED' && !extraction.rfis[idx].closedOn) {
             extraction.rfis[idx].closedOn = new Date();
         } else if (newStatus === 'OPEN') {
             extraction.rfis[idx].closedOn = undefined;
@@ -525,11 +542,8 @@ exports.uploadRfiResponseAttachment = async (req, res) => {
         if (gridFsId) extraction.rfis[idx].responseAttachmentGridFsId = gridFsId;
         if (storageGatewayPath) extraction.rfis[idx].responseAttachmentStorageGatewayPath = storageGatewayPath;
         extraction.rfis[idx].status = 'CLOSED';
-        extraction.rfis[idx].closedOn = new Date();
-
-        // Optional: also store "Attached: file_name" in the text response if it's empty
-        if (!extraction.rfis[idx].response || extraction.rfis[idx].response.trim() === '') {
-            extraction.rfis[idx].response = `[Attached]: ${req.file.originalname}`;
+        if (!extraction.rfis[idx].closedOn) {
+            extraction.rfis[idx].closedOn = new Date();
         }
 
         await extraction.save();
@@ -826,6 +840,17 @@ exports.updateRfiQuestion = async (req, res) => {
         for (const field of allowedFields) {
             if (req.body[field] !== undefined) {
                 extraction.rfis[idx][field] = req.body[field];
+            }
+        }
+
+        const rawRec = req.body.receivedDate !== undefined ? req.body.receivedDate : req.body.closedOn;
+        if (rawRec !== undefined) {
+            if (rawRec && String(rawRec).trim()) {
+                const s = String(rawRec).trim();
+                const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00.000Z`) : new Date(s);
+                extraction.rfis[idx].closedOn = isNaN(d.getTime()) ? undefined : d;
+            } else {
+                extraction.rfis[idx].closedOn = undefined;
             }
         }
 

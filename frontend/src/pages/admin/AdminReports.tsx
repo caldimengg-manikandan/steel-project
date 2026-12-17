@@ -89,13 +89,6 @@ export default function AdminReports() {
     const OVERVIEW_STATS = [
         { label: 'Total Projects', value: filteredProjects.length, icon: <IconFolder /> },
         { label: 'Active RFIs', value: filteredProjects.reduce((acc: number, p: any) => acc + (p.openRfiCount || 0), 0), icon: <IconChart /> },
-        { label: 'Delayed Tasks', value: filteredProjects.reduce((acc: number, p: any) => {
-            const delayed = (p.sequences || []).filter((s: any) => {
-                const targetDate = s.approvalDate || s.deadline;
-                return s.status !== 'Completed' && targetDate && new Date(targetDate) < new Date();
-            }).length;
-            return acc + delayed;
-        }, 0), icon: <IconTrendingUp />, variant: 'danger' },
     ];
 
     const uniqueClients = Array.from(new Set((projects || []).map((p: any) => p.clientName).filter(Boolean))).sort() as string[];

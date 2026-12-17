@@ -12,6 +12,7 @@ import {
 } from '../services/rfiApi';
 import { IconUpload, IconTrash } from './Icons';
 import { isFullAccessUser } from '../types';
+import DateInput from './DateInput';
 
 interface RfiExtractionPanelProps {
     projectId: string;
@@ -41,6 +42,7 @@ export default function RfiExtractionPanel({
     const [sequenceFilter, setSequenceFilter] = useState('');
     const [selectedSequences, setSelectedSequences] = useState<string[]>([]);
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    const [sentDate, setSentDate] = useState(() => new Date().toISOString().split('T')[0]);
     const [draggedQuestion, setDraggedQuestion] = useState<{ extId: string; index: number } | null>(null);
     const [dragOverQuestion, setDragOverQuestion] = useState<{ extId: string; index: number } | null>(null);
     const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -176,7 +178,7 @@ export default function RfiExtractionPanel({
             const executing = new Set<Promise<any>>();
             const combinedSequences = Array.from(new Set([...selectedCategories, ...selectedSequences]));
             for (const chunk of chunks) {
-                const p = uploadRfiDrawing(projectId, chunk, localSavePath, combinedSequences)
+                const p = uploadRfiDrawing(projectId, chunk, localSavePath, combinedSequences, sentDate)
                     .then(() => fetchExtractions(true));
                 executing.add(p);
                 p.finally(() => executing.delete(p));
@@ -390,6 +392,28 @@ export default function RfiExtractionPanel({
                                     </div>
                                 </div>
                             )}
+
+                            {/* Sent Date */}
+                            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                                    Sent Date <span style={{ color: '#dc2626' }}>*</span>
+                                </div>
+                                <div style={{ width: 185 }}>
+                                    <DateInput
+                                        value={sentDate}
+                                        onChange={(val) => setSentDate(val)}
+                                        style={{
+                                            padding: '7px 10px',
+                                            borderRadius: 8,
+                                            border: '1.5px solid #cbd5e1',
+                                            fontSize: 13,
+                                            fontWeight: 500,
+                                            color: '#1e293b',
+                                            background: '#f8fafc',
+                                        }}
+                                    />
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -566,6 +590,7 @@ export default function RfiExtractionPanel({
                                                                     <th>Description</th>
                                                                     <th>Client RFI #</th>
                                                                     <th>Response</th>
+                                                                    <th>Received Date</th>
                                                                     <th>Status</th>
                                                                     {canUpload && <th style={{ width: 80 }}>Edit</th>}
                                                                 </tr>
@@ -676,6 +701,23 @@ export default function RfiExtractionPanel({
                                                                                     </a>
                                                                                 </div>
                                                                             )}
+                                                                        </td>
+                                                                        <td>
+                                                                            <DateInput
+                                                                                value={rfi.closedOn ? new Date(rfi.closedOn).toISOString().split('T')[0] : ''}
+                                                                                disabled={!canUpload}
+                                                                                onChange={async (val) => {
+                                                                                    try {
+                                                                                        const res = await updateRfiQuestion(projectId, ext._id, realIdx, { receivedDate: val } as any);
+                                                                                        setExtractions(prev => prev.map(item =>
+                                                                                            item._id === ext._id ? { ...item, rfis: res.rfis || item.rfis } : item
+                                                                                        ));
+                                                                                    } catch (err: any) {
+                                                                                        showMessage('Error', err?.message || 'Failed to update received date', 'error');
+                                                                                    }
+                                                                                }}
+                                                                                style={{ padding: '4px 6px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', minWidth: 155 }}
+                                                                            />
                                                                         </td>
                                                                         <td>
                                                                             {isRfiClosed(rfi) ? (

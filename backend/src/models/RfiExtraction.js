@@ -72,6 +72,9 @@ const rfiExtractionSchema = new mongoose.Schema(
             type: [String],
             default: [],
         },
+        sentOn: {
+            type: Date,
+        },
     },
     { timestamps: true }
 );

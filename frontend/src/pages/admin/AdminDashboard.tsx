@@ -36,7 +36,6 @@ export default function AdminDashboard() {
     const [clients, setClients] = useState<Client[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [showDelayedList, setShowDelayedList] = useState(false);
     const [clientFilter, setClientFilter] = useState('ALL');
     const navigate = useNavigate();
     const { settings } = useSettings();
@@ -125,86 +124,6 @@ export default function AdminDashboard() {
                         <div className="stat-card-meta">Projects currently in progress</div>
                     </div>
                 )}
-
-                {settings.moduleProjects && (() => {
-                    const delayedTasks = stats.delayedTasks || [];
-                    if (delayedTasks.length === 0) return null;
-
-                    // Get unique projects that are delayed
-                    const uniqueDelayedProjects = Array.from(new Map(
-                        delayedTasks
-                            .filter((t: any) => t.projId && String(t.projId) !== 'undefined')
-                            .map((t: any) => {
-                                const stringId = String(t.projId);
-                                const proj = (stats.recentProjects || []).find((rp: any) => String(rp._id || rp.id) === stringId);
-                                return [stringId, proj || { name: t.projName, id: stringId }];
-                            })
-                    ).values());
-
-                    return (
-                        <div
-                            className={`stat-card accent-red pr ${showDelayedList ? 'active' : ''}`}
-                            onClick={() => setShowDelayedList(!showDelayedList)}
-                            style={{ cursor: 'pointer', borderColor: 'var(--color-danger-mid)', background: showDelayedList ? 'var(--color-danger-glow)' : '' }}
-                        >
-                            <div className="stat-card-label" style={{ color: 'var(--color-danger)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" width="14" height="14">
-                                    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                </svg>
-                                DELAYED TASKS
-                            </div>
-                            <div className="stat-card-value text-danger" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                {delayedTasks.length}
-                                <svg
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" width="18" height="18"
-                                    style={{ transform: showDelayedList ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.25s' }}
-                                >
-                                    <polyline points="6 9 12 15 18 9" />
-                                </svg>
-                            </div>
-                            <div className="stat-card-meta">Overdue sequences requiring attention</div>
-
-                            {showDelayedList && (
-                                <div className="delayed-dropdown-list" style={{ width: '100%', left: 0, marginTop: 12 }} onClick={(e) => e.stopPropagation()}>
-                                    <div className="dropdown-header">Overdue Sequence & Tasks</div>
-                                    <div className="dropdown-list" style={{ maxHeight: 300, overflowY: 'auto' }}>
-                                        {(uniqueDelayedProjects as any[]).map((p: any) => {
-                                            const projectTasks = delayedTasks.filter((t: any) => String(t.projId) === String(p.id || p._id));
-                                            return (
-                                                <div key={p.id || p._id} className="dropdown-section">
-                                                    <div className="dropdown-section-title">
-                                                        <span className="item-name">{p.name}</span>
-                                                        <span className="item-count">{projectTasks.length}</span>
-                                                    </div>
-                                                    <div className="dropdown-items">
-                                                        {projectTasks.map((t: any, idx: number) => (
-                                                            <div
-                                                                key={idx}
-                                                                className="dropdown-item"
-                                                                onClick={() => navigate(`/admin/projects/${String(t.projId)}`)}
-                                                            >
-                                                                <span className="item-dot"></span>
-                                                                <span className="item-name">{t.seqName}</span>
-                                                                <span className="item-date">{formatDate(t.deadline)}</span>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                    <div className="dropdown-footer" onClick={() => {
-                                        const el = document.getElementById('delayed-tasks-module');
-                                        if (el) el.scrollIntoView({ behavior: 'smooth' });
-                                        setShowDelayedList(false);
-                                    }}>
-                                        View Detailed Report →
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    );
-                })()}
             </div>
 
             {/* ── Content grid ── */}
@@ -324,69 +243,6 @@ export default function AdminDashboard() {
                                                 );
                                             })
                                     )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                )}
-
-                {/* Delayed Tasks Detailed Module */}
-                {settings.moduleProjects && (
-                    <div className="card" id="delayed-tasks-module">
-                        <div className="card-header">
-                            <span className="card-header-title" style={{ color: 'var(--color-danger)' }}>Delayed Sequences & Overdue Tasks</span>
-                            <span className="badge badge-danger">High Priority</span>
-                        </div>
-                        <div className="table-wrapper" style={{ border: 'none', boxShadow: 'none', borderRadius: 0 }}>
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Project</th>
-                                        <th>Delayed Sequence</th>
-                                        <th>Deadline</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {(() => {
-                                        const delayedTasks = stats.delayedTasks || [];
-
-                                        if (delayedTasks.length === 0) {
-                                            return <tr><td colSpan={5} className="table-empty">No delayed tasks found. Great job!</td></tr>;
-                                        }
-
-                                        return delayedTasks.map((t: any, i: number) => (
-                                            <tr
-                                                key={i}
-                                                onClick={() => navigate(`/admin/projects/${String(t.projId)}`)}
-                                                style={{ cursor: 'pointer', transition: 'background-color 0.2s' }}
-                                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--color-bg-hover)'}
-                                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = ''}
-                                            >
-                                                <td style={{ fontWeight: 600, color: 'var(--color-primary)' }}>
-                                                    {t.projName}
-                                                </td>
-                                                <td style={{ color: 'var(--color-danger)', fontWeight: 600 }}>{t.seqName}</td>
-                                                <td className="font-mono" style={{ color: 'var(--color-danger)' }}>
-                                                    {formatDate(t.deadline)}
-                                                </td>
-                                                <td><span className="badge badge-danger">OVERDUE</span></td>
-                                                <td>
-                                                    <button
-                                                        className="btn btn-ghost btn-sm"
-                                                        style={{ color: 'var(--color-primary)' }}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            navigate(`/admin/projects/${String(t.projId)}`);
-                                                        }}
-                                                    >
-                                                        View Project →
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ));
-                                    })()}
                                 </tbody>
                             </table>
                         </div>

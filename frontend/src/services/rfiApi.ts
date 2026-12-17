@@ -10,10 +10,11 @@ const getAuthHeaders = (): Record<string, string> => {
     return token ? { 'Authorization': `Bearer ${token}` } : {};
 };
 
-export const uploadRfiDrawing = async (projectId: string, files: File[], localSavePath?: string, sequences?: string[]) => {
+export const uploadRfiDrawing = async (projectId: string, files: File[], localSavePath?: string, sequences?: string[], sentDate?: string) => {
     const formData = new FormData();
     files.forEach(f => formData.append('files', f));
     if (localSavePath) formData.append('localSavePath', localSavePath);
+    if (sentDate) formData.append('sentDate', sentDate);
     if (sequences && sequences.length > 0) {
         sequences.forEach(s => formData.append('sequences', s));
     }
@@ -84,13 +85,14 @@ export const updateRfiResponse = async (
     rfiIndex: number,
     response: string,
     remarks: string,
-    clientRfiNumber?: string
+    clientRfiNumber?: string,
+    receivedDate?: string
 ) => {
     const res = await fetch(`${BASE}/rfis/${String(projectId)}/${String(extractionId)}/response/${rfiIndex}`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ response, remarks, clientRfiNumber }),
+        body: JSON.stringify({ response, remarks, clientRfiNumber, ...(receivedDate !== undefined ? { receivedDate } : {}) }),
     });
     if (!res.ok) {
         const err = await res.json().catch(() => ({}));
