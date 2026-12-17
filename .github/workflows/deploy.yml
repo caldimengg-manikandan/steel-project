@@ -23,19 +23,19 @@ jobs:
           script_stop: true
           envs: GITHUB_TOKEN
           script: |
+             echo "=== Connected to VPS ==="
              export NVM_DIR="$HOME/.nvm"
              if [ -s "$NVM_DIR/nvm.sh" ]; then
-               . "$NVM_DIR/nvm.sh"
+               . "$NVM_DIR/nvm.sh" || true
              fi
-             NODE_BIN=$(ls -d $HOME/.nvm/versions/node/*/bin 2>/dev/null | tail -n 1)
+             NODE_BIN=$(ls -d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | tail -n 1 || true)
              if [ -n "$NODE_BIN" ]; then
                export PATH="$NODE_BIN:/usr/local/bin:$PATH"
              else
                export PATH="/usr/local/bin:$PATH"
              fi
 
-             set -e
-             echo "=== Node: $(node -v) | NPM: $(npm -v) ==="
+             echo "=== Node: $(node -v 2>/dev/null || echo none) | NPM: $(npm -v 2>/dev/null || echo none) ==="
 
              cd /var/www/steel-project
              git config --global --add safe.directory /var/www/steel-project || true
