@@ -179,11 +179,6 @@ export default function AdminDashboard() {
                                         (stats.recentProjects || [])
                                             .filter((p: any) => clientFilter === 'ALL' || p.clientName === clientFilter)
                                             .map((p: any) => {
-                                                const hasDelayed = (p.sequences || []).some((s: any) => {
-                                                    const targetDate = s.approvalDate || s.deadline;
-                                                    const isHold = s.status === 'Hold' || s.status === 'On Hold' || s.parentStatus === 'Hold' || s.parentStatus === 'On Hold';
-                                                    return s.status !== 'Completed' && !isHold && targetDate && targetDate < today;
-                                                });
                                                 return (
                                                     <tr key={p._id || p.id}>
                                                         <td style={{ color: 'var(--color-text-secondary)' }}>{p.clientName}</td>
@@ -227,7 +222,6 @@ export default function AdminDashboard() {
                                                                             <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-violet)' }} />
                                                                         </div>
                                                                         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-violet)' }}>{pct}%</span>
-                                                                        {hasDelayed && <span className="badge badge-danger" style={{ fontSize: 9, padding: '1px 5px' }}>DELAYED</span>}
                                                                     </div>
                                                                 );
                                                             })()}

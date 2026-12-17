@@ -1905,15 +1905,6 @@ export default function ProjectView() {
                                                                         ⏸ On Hold
                                                                     </span>
                                                                 )}
-                                                                {isDelayedTask && (
-                                                                    <span style={{
-                                                                        fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
-                                                                        background: '#fee2e2', color: '#b91c1c', border: '1px solid #f87171',
-                                                                        textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0
-                                                                    }}>
-                                                                        ⚠ Delayed Task
-                                                                    </span>
-                                                                )}
                                                             </div>
                                                         </td>
                                                         <td style={{ padding: '10px 12px', fontWeight: 600, fontSize: 13, color: seqLabel === '—' ? 'var(--color-text-muted)' : 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>

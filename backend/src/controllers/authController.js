@@ -28,7 +28,7 @@ async function adminLogin(req, res) {
     try {
         const { username, password } = req.body;
         console.log(`[AUTH] Admin login attempt for: "${username}"`);
-        
+
         if (!username || !password || typeof username !== 'string' || typeof password !== 'string') {
             return res.status(400).json({ error: 'Username and password are required and must be strings.' });
         }
@@ -67,10 +67,10 @@ async function adminLogin(req, res) {
             sameSite: isProd ? 'none' : 'lax',
             maxAge: 8 * 60 * 60 * 1000
         });
-        
+
         await logActivity(admin.displayName || admin.username, 'Auth', 'Admin logged in');
-        
-        res.json({ 
+
+        res.json({
             user: admin.toSafeObject(),
             token: token // Return token explicitly
         });
@@ -131,14 +131,14 @@ async function userLogin(req, res) {
             sameSite: isProd ? 'none' : 'lax',
             maxAge: 8 * 60 * 60 * 1000
         });
-        
+
         const cleanDisplay = (user.displayName || '').trim();
         const cleanUser = (user.username || '').trim();
         const userDisplay = (cleanDisplay && cleanUser && cleanDisplay.toLowerCase() !== cleanUser.toLowerCase())
             ? `${cleanDisplay} (${cleanUser})`
             : (cleanDisplay || cleanUser || 'User');
         await logActivity(userDisplay, 'Auth', `User logged in [Role: ${user.role.replace(/_/g, ' ')}]`);
-        res.json({ 
+        res.json({
             user: user.toSafeObject(),
             token: token // Return token explicitly
         });
@@ -170,10 +170,10 @@ async function logout(req, res) {
             const decoded = jwt.verify(token, process.env.JWT_SECRET, { ignoreExpiration: true });
             username = decoded.displayName || decoded.username || decoded.email || 'System';
         }
-    } catch(e) {}
-    
+    } catch (e) { }
+
     await logActivity(username, 'Auth', 'Logged out');
-    
+
     res.clearCookie('sdms_token', {
         httpOnly: true,
         secure: true,

@@ -151,8 +151,6 @@ export default function UserProjects() {
                                                 const total = s.length;
                                                 const done = s.filter((seq: any) => seq.status === 'Completed').length;
                                                 const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-                                                const today = new Date().toISOString().split('T')[0];
-                                                const hasDelayed = s.some((seq: any) => seq.status !== 'Completed' && seq.deadline && seq.deadline.split('T')[0] < today);
                                                 
                                                 return (
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -160,7 +158,6 @@ export default function UserProjects() {
                                                             <div style={{width: `${pct}%`, height: '100%', background: 'var(--accent-violet)'}} />
                                                         </div>
                                                         <span style={{fontSize: 11, fontWeight: 700, color: 'var(--accent-violet)'}}>{pct}%</span>
-                                                        {hasDelayed && <span className="badge badge-danger" style={{ fontSize: 9, padding: '1px 5px' }}>DELAYED</span>}
                                                     </div>
                                                 );
                                             })()}

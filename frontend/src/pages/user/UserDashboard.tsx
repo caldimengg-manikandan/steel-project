@@ -122,12 +122,6 @@ export default function UserDashboard() {
                                         </tr>
                                     ) : (
                                         projects.map((p) => {
-                                            const today = new Date().toISOString().split('T')[0];
-                                            const hasDelayed = (p.sequences || []).some((s: any) => {
-                                                const targetDate = s.approvalDate || s.deadline;
-                                                return s.status !== 'Completed' && targetDate && targetDate < today;
-                                            });
-
                                             return (
                                                 <tr key={p.id}>
                                                     <td style={{ color: 'var(--color-text-secondary)' }}>{p.clientName}</td>
@@ -172,7 +166,6 @@ export default function UserDashboard() {
                                                                         <div style={{width: `${pct}%`, height: '100%', background: 'var(--accent-violet)'}} />
                                                                     </div>
                                                                     <span style={{fontSize: 11, fontWeight: 700, color: 'var(--accent-violet)'}}>{pct}%</span>
-                                                                    {hasDelayed && <span className="badge badge-danger" style={{ fontSize: 9, padding: '1px 5px' }}>DELAYED</span>}
                                                                 </div>
                                                             );
                                                         })()}
