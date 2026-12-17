@@ -23,18 +23,29 @@ jobs:
           script_stop: true
           envs: GITHUB_TOKEN
           script: |
-             set -e
-             export PATH=$PATH:/usr/local/bin:$HOME/.nvm/versions/node/$(ls $HOME/.nvm/versions/node 2>/dev/null | tail -n 1)/bin
              export NVM_DIR="$HOME/.nvm"
-             [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+             if [ -s "$NVM_DIR/nvm.sh" ]; then
+               . "$NVM_DIR/nvm.sh"
+             fi
+             NODE_BIN=$(ls -d $HOME/.nvm/versions/node/*/bin 2>/dev/null | tail -n 1)
+             if [ -n "$NODE_BIN" ]; then
+               export PATH="$NODE_BIN:/usr/local/bin:$PATH"
+             else
+               export PATH="/usr/local/bin:$PATH"
+             fi
+
+             set -e
+             echo "=== Node: $(node -v) | NPM: $(npm -v) ==="
 
              cd /var/www/steel-project
-             git fetch origin main
-             git reset --hard origin/main && echo "=== Git reset successful ==="
+             git config --global --add safe.directory /var/www/steel-project || true
+             git fetch origin main 2>&1
+             git reset --hard origin/main 2>&1
+             echo "=== Git reset successful ==="
 
              # ── Update Backend ──────────────────────────────────────
              cd /var/www/steel-project/backend
-             npm install && echo "=== NPM install backend successful ==="
+             npm install 2>&1 && echo "=== NPM install backend successful ==="
 
              # Ensure Python virtual environment exists
              if [ ! -d "AiExtraction/.venv" ]; then
@@ -45,13 +56,14 @@ jobs:
                  fi
              fi
 
-             pm2 restart all --update-env || pm2 restart steel-dms --update-env || pm2 start src/app.js --name steel-dms && echo "=== PM2 restart completed ==="
+             pm2 restart all --update-env || pm2 restart steel-dms --update-env || pm2 start src/app.js --name steel-dms
+             echo "=== PM2 restart completed ==="
 
              # ── Update Frontend ─────────────────────────────────────
              cd /var/www/steel-project/frontend
-             npm install && echo "=== NPM install frontend successful ==="
+             npm install 2>&1 && echo "=== NPM install frontend successful ==="
              export NODE_OPTIONS="--max-old-space-size=1024"
-             npm run build && echo "=== Frontend build successful ==="
+             npm run build 2>&1 && echo "=== Frontend build successful ==="
 
              # ── Reload Nginx ────────────────────────────────────────
              (sudo systemctl reload nginx || sudo service nginx reload || true) && echo "=== Nginx reloaded successfully ==="
