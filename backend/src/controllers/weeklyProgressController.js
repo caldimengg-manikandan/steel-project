@@ -360,10 +360,6 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
             for (let c = 2; c <= 14; c++) {
                 summarySheet.getRow(r).getCell(c).value = null;
             }
-            summarySheet.getRow(r).getCell(14).border = {
-                ...summarySheet.getRow(r).getCell(14).border,
-                right: outerRightBorder,
-            };
         }
 
         summarySheet.mergeCells('B14:N15');
@@ -387,6 +383,15 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
         typeValueCell.font = { size: 11, name: 'Calibri' };
         typeValueCell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
         summarySheet.getRow(17).height = 22;
+
+        // Re-apply outer right border on column N AFTER merging so ExcelJS doesn't wipe it
+        for (let r = 14; r <= 17; r++) {
+            const rightCell = summarySheet.getRow(r).getCell(14);
+            rightCell.border = {
+                ...rightCell.border,
+                right: outerRightBorder,
+            };
+        }
         if (data.projectStatusLastWeek) {
             summarySheet.getCell('B20').value = data.projectStatusLastWeek;
         }
