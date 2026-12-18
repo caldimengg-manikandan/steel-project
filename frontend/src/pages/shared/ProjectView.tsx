@@ -202,129 +202,67 @@ export default function ProjectView() {
             if (effectiveRole === 'team_lead' || effectiveRole === 'assistant_team_lead') tlIds.add(currentUserId);
         }
 
-        // Gather allowed user IDs for this project's team hierarchy
+        // Gather allowed user IDs strictly for this project's team
         const teamUserIds = new Set<string>();
 
-        // 1. Match teams by ID, normalized name, PM, APM, or TL
-        allTeams.forEach(t => {
+        // 1. If the project explicitly specifies a team (by teamId or teamName), use ONLY that team's members & leads
+        const matchedProjectTeams = allTeams.filter(t => {
             const tid = getId(t._id || t.id);
             const tname = norm(t.name);
-            const tPm = getId(t.project_manager);
-            const tApm = getId(t.assistant_project_manager);
-            const tLeads = getIds(t.lead);
-
-            if ((projectTeamId && tid === projectTeamId) || (projectTeamName && tname === projectTeamName)) {
-                (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-            }
-            if (tPm && pmIds.has(tPm)) {
-                (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-            }
-            if (tApm && apmIds.has(tApm)) {
-                (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-            }
-            if (tLeads.some(lid => tlIds.has(lid))) {
-                (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-            }
+            return (projectTeamId && tid === projectTeamId) || (projectTeamName && tname === projectTeamName);
         });
 
-        // 2. Direct reporting or team membership under all identified TLs
-        tlIds.forEach(tlId => {
-            teamUserIds.add(tlId);
-            allUsers.forEach(u => {
-                if (getIds(u.team_lead).includes(tlId)) teamUserIds.add(getId(u));
+        if (matchedProjectTeams.length > 0) {
+            matchedProjectTeams.forEach(t => {
+                const tMembers = Array.isArray(t.members) ? t.members : (Array.isArray((t as any).users) ? (t as any).users : []);
+                const tLeads = Array.isArray(t.lead) ? t.lead : (t.lead ? [t.lead] : []);
+                tMembers.concat(tLeads).forEach((m: any) => teamUserIds.add(getId(m)));
             });
-            allTeams.forEach(t => {
-                if (getIds(t.lead).includes(tlId)) {
-                    (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-                }
-            });
-        });
-
-        // 3. Direct reporting or team membership under all identified APMs
-        apmIds.forEach(apmId => {
-            allUsers.forEach(u => {
-                if (getId(u.assistant_project_manager) === apmId) {
-                    teamUserIds.add(getId(u));
-                    getIds(u.team_lead).forEach(tlId => teamUserIds.add(tlId));
-                }
-            });
-            allTeams.forEach(t => {
-                if (getId(t.assistant_project_manager) === apmId) {
-                    (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-                }
-            });
-        });
-
-        // 4. Direct reporting or team membership under all identified PMs
-        pmIds.forEach(pmId => {
-            allUsers.forEach(u => {
-                if (getId(u.project_manager) === pmId) {
-                    teamUserIds.add(getId(u));
-                    getIds(u.team_lead).forEach(tlId => teamUserIds.add(tlId));
-                }
-            });
-            allTeams.forEach(t => {
-                const tLeads = getIds(t.lead);
-                const tPm = getId(t.project_manager);
-                if (tPm === pmId || tLeads.some(lid => {
-                    const lUser = allUsers.find(u => getId(u) === lid);
-                    return getId(lUser?.project_manager) === pmId;
-                })) {
-                    (t.members || []).concat(t.lead || []).forEach(m => teamUserIds.add(getId(m)));
-                }
-            });
-        });
-
-        // 5. Users assigned to team by ID
-        if (projectTeamId) {
-            allUsers.forEach(u => {
-                const uTeamId = getId((u as any).team);
-                if (uTeamId === projectTeamId) {
-                    teamUserIds.add(getId(u));
-                }
-            });
-        }
-
-        // 6. Full bidirectional closure across APM, PM, TL, and Teams
-        let changed = true;
-        while (changed) {
-            const prevSize = teamUserIds.size;
-
-            // For any user in teamUserIds, include their team leads
-            allUsers.forEach(u => {
-                if (teamUserIds.has(getId(u))) {
-                    getIds(u.team_lead).forEach(tlId => teamUserIds.add(tlId));
-                }
-            });
-
-            // For any team lead in teamUserIds, include all members reporting to that lead
-            const currentLeadIds = new Set<string>();
-            teamUserIds.forEach(uid => {
-                const u = allUsers.find(usr => getId(usr) === uid);
-                if (u && (u.role === 'team_lead' || u.role === 'assistant_team_lead')) {
-                    currentLeadIds.add(uid);
-                }
-            });
-            if (currentLeadIds.size > 0) {
+            if (projectTeamId) {
                 allUsers.forEach(u => {
-                    const uLeads = getIds(u.team_lead);
-                    if (uLeads.some(lid => currentLeadIds.has(lid))) {
+                    if (getId((u as any).team) === projectTeamId) {
                         teamUserIds.add(getId(u));
                     }
                 });
             }
-
-            // For any team containing ANY user in teamUserIds, include all its members and leads
+        } else {
+            // 2. Otherwise, infer from project's TL / APM / PM / creator (without cross-team leakage)
             allTeams.forEach(t => {
-                const tMembers = (Array.isArray(t.members) ? t.members : (Array.isArray((t as any).users) ? (t as any).users : [])).map(getId);
-                const tLeads = (Array.isArray(t.lead) ? t.lead : (t.lead ? [t.lead] : [])).map(getId);
-                const allTUsers = [...tMembers, ...tLeads];
-                if (allTUsers.some(uid => teamUserIds.has(uid))) {
-                    allTUsers.forEach(uid => teamUserIds.add(uid));
+                const tPm = getId(t.project_manager);
+                const tApm = getId(t.assistant_project_manager);
+                const tLeads = getIds(t.lead);
+                const tMembers = Array.isArray(t.members) ? t.members : (Array.isArray((t as any).users) ? (t as any).users : []);
+
+                const matchesCreator = creatorId && (tPm === creatorId || tApm === creatorId || tLeads.includes(creatorId) || tMembers.some((m: any) => getId(m) === creatorId));
+                if ((tPm && pmIds.has(tPm)) || (tApm && apmIds.has(tApm)) || tLeads.some(lid => tlIds.has(lid)) || matchesCreator) {
+                    tMembers.concat(tLeads).forEach((m: any) => teamUserIds.add(getId(m)));
                 }
             });
 
-            changed = teamUserIds.size > prevSize;
+            if (teamUserIds.size === 0) {
+                tlIds.forEach(tlId => {
+                    teamUserIds.add(tlId);
+                    allUsers.forEach(u => {
+                        if (getIds(u.team_lead).includes(tlId)) teamUserIds.add(getId(u));
+                    });
+                });
+                apmIds.forEach(apmId => {
+                    allUsers.forEach(u => {
+                        if (getId(u.assistant_project_manager) === apmId) {
+                            teamUserIds.add(getId(u));
+                            getIds(u.team_lead).forEach(tlId => teamUserIds.add(tlId));
+                        }
+                    });
+                });
+                pmIds.forEach(pmId => {
+                    allUsers.forEach(u => {
+                        if (getId(u.project_manager) === pmId) {
+                            teamUserIds.add(getId(u));
+                            getIds(u.team_lead).forEach(tlId => teamUserIds.add(tlId));
+                        }
+                    });
+                });
+            }
         }
 
         return allUsers.filter(u => {

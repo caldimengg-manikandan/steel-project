@@ -278,7 +278,7 @@ def extract_rfi(pdf_path, original_filename):
                     target_blue_box = None
                     best_box_area = float('inf')
                     for b_rect in blue_boxes:
-                        # Ignore huge outer border/sheet boxes or multi-column regions (width or height > 350pt)
+                        # Ignore huge outer border/sheet boxes (>550pt) while allowing multi-paragraph callout boxes
                         if b_rect.width > 350 or b_rect.height > 350:
                             continue
                         # Skip tiny Q-badge-only boxes (either orientation)
@@ -317,11 +317,13 @@ def extract_rfi(pdf_path, original_filename):
                         if sib_key in used_annot_descs:
                             continue
                         sib_area = max(1.0, (sibling['x1'] - sibling['x0']) * (sibling['y1'] - sibling['y0']))
-                        # Prefer tighter/smaller boxes (e.g. exact callout box) over huge leader-arrow boxes
-                        area_penalty = min(sib_area / 2000.0, 5000.0)
+                        # Prefer tighter/smaller boxes over huge page-spanning leader-arrow boxes,
+                        # while giving real multi-word RFI descriptions (>= 30 chars) priority over short callout labels
+                        area_penalty = min(sib_area / 4000.0, 5000.0)
+                        long_desc_bonus = 15000 if (sibling.get('is_annot') and len(sibling['text'].strip()) >= 50 and rect_dist < 25) else 0
                         same_box_bonus = 10000 if in_same_box else 0
                         annot_bonus = 2000 if sibling.get('is_annot') else 0
-                        dist = rect_dist + 0.01 * center_dist + area_penalty - same_box_bonus - annot_bonus
+                        dist = rect_dist + 0.01 * center_dist + area_penalty - same_box_bonus - annot_bonus - long_desc_bonus
 
                         if dist < min_dist and rect_dist < 250:
                             if (len(sibling['text']) > 5 or 'response' in sibling['text'].lower()) and len(sibling['text']) < 3000:
@@ -352,6 +354,10 @@ def extract_rfi(pdf_path, original_filename):
                             cx_s = (sibling['x0'] + sibling['x1']) / 2
                             cy_s = (sibling['y0'] + sibling['y1']) / 2
                             s_pt = fitz.Point(cx_s, cy_s)
+                            sib_w = sibling['x1'] - sibling['x0']
+                            sib_h = sibling['y1'] - sibling['y0']
+                            if sib_w > strict_box.width + 40 or sib_h > strict_box.height + 40:
+                                continue
                             if strict_box.contains(s_pt) or strict_box.intersects(sibling['rect']):
                                 if is_drawing_note(sibling['text']):
                                     continue
@@ -370,6 +376,7 @@ def extract_rfi(pdf_path, original_filename):
                                         continue
                                 box_texts.append(sibling)
 
+                    desc = ''
                     if box_texts:
                         # Prioritize actual PDF markup annotation text over underlying background sheet layer text
                         annot_texts = [bt for bt in box_texts if bt.get('is_annot')]
@@ -401,9 +408,16 @@ def extract_rfi(pdf_path, original_filename):
                                 unique_box_texts.append(bt)
                         unique_box_texts.sort(key=lambda t: (t['y0'], t['x0']))
                         desc = ' '.join(t['text'].strip() for t in unique_box_texts)
-                    else:
+
+                    best_annot_text = str(best_annot.get('text', '')).strip() if best_annot else ''
+                    is_empty_box = False
+                    if target_blue_box and not box_texts and not (best_annot and best_annot.get('is_annot')):
+                        # A callout box was found for this Q tag, but it is empty and no markup annotation is attached
+                        desc = ''
+                        is_empty_box = True
+                    elif not desc or (len(desc.strip()) < 50 and best_annot and best_annot.get('is_annot') and len(best_annot_text) >= 50):
                         # Fallback: pick closest single block (best_annot) directly associated with Q tag
-                        cand_text = str(best_annot.get('text', '')).strip()
+                        cand_text = best_annot_text
                         if len(cand_text) < 5 or re.match(r'^[\d\.\-\s]+$', cand_text):
                             cand_text = ''
                         elif best_annot:
@@ -420,7 +434,8 @@ def extract_rfi(pdf_path, original_filename):
                         'status': 'OPEN',
                         'remarks': '',
                         'skNumber': sk_number,
-                        '_rect': best_annot.get('rect', a['rect'])
+                        '_rect': a['rect'] if is_empty_box else best_annot.get('rect', a['rect']),
+                        '_empty_box': is_empty_box
                     })
                     continue
 
@@ -590,7 +605,8 @@ def extract_rfi(pdf_path, original_filename):
         final_rfis = []
         for r in rfis:
             r.pop('_rect', None)
-            if (r.get('description') or '').strip():
+            is_empty = r.pop('_empty_box', False)
+            if (r.get('description') or '').strip() or is_empty:
                 final_rfis.append(r)
 
         print(json.dumps({"success": True, "rfis": final_rfis}))
