@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { adminListProjects, adminAssignUser, adminRemoveUserAssignment } from '../../services/projectApi';
 import { adminListUsers } from '../../services/adminUserApi';
+import { adminListTeams, type Team } from '../../services/adminTeamApi';
 import type { Project, User } from '../../types';
 
 type Permission = 'viewer' | 'editor' | 'admin';
@@ -50,6 +51,7 @@ export default function AdminPermissions() {
     const [assignments, setAssignments] = useState<Assignment[]>([]);
     const [projects, setProjects] = useState<Project[]>([]);
     const [users, setUsers] = useState<User[]>([]);
+    const [teams, setTeams] = useState<Team[]>([]);
 
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedProjectFilter, setSelectedProjectFilter] = useState('all');
@@ -62,16 +64,19 @@ export default function AdminPermissions() {
 
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [assignProjectId, setAssignProjectId] = useState('');
-    const [assignUserId, setAssignUserId] = useState('');
+    const [assignTeamFilter, setAssignTeamFilter] = useState('all');
+    const [assignUserIds, setAssignUserIds] = useState<string[]>([]);
+    const [assignUserSearch, setAssignUserSearch] = useState('');
     const [assignPerm, setAssignPerm] = useState<Permission>('viewer');
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
             setError('');
-            const [projData, userData] = await Promise.all([
+            const [projData, userData, teamsData] = await Promise.all([
                 adminListProjects(),
                 adminListUsers().catch(() => ({ users: [] as User[] })),
+                adminListTeams().catch(() => [] as Team[]),
             ]);
 
             const mappedProj: Project[] = (projData.projects || []).map((p: any) => ({
@@ -85,6 +90,7 @@ export default function AdminPermissions() {
 
             setProjects(mappedProj);
             setUsers(mappedUsers);
+            setTeams(Array.isArray(teamsData) ? teamsData : []);
 
             const userMap = new Map<string, User>();
             mappedUsers.forEach((u) => {
@@ -235,17 +241,23 @@ export default function AdminPermissions() {
     }
 
     async function handleCreateAssignment() {
-        if (!assignProjectId || !assignUserId) return;
+        if (!assignProjectId || assignUserIds.length === 0) return;
         try {
             setSaving(true);
             setError('');
-            await adminAssignUser(assignProjectId, {
-                userId: assignUserId,
-                permission: assignPerm,
-            });
+            await Promise.all(
+                assignUserIds.map((uid) =>
+                    adminAssignUser(assignProjectId, {
+                        userId: uid,
+                        permission: assignPerm,
+                    })
+                )
+            );
             setShowAssignModal(false);
             setAssignProjectId('');
-            setAssignUserId('');
+            setAssignTeamFilter('all');
+            setAssignUserIds([]);
+            setAssignUserSearch('');
             setAssignPerm('viewer');
             await fetchData();
         } catch (err: any) {
@@ -274,7 +286,9 @@ export default function AdminPermissions() {
                         className="btn btn-primary"
                         onClick={() => {
                             if (!assignProjectId && projects.length > 0) setAssignProjectId(projects[0].id);
-                            if (!assignUserId && users.length > 0) setAssignUserId(users[0].id);
+                            setAssignTeamFilter('all');
+                            setAssignUserIds([]);
+                            setAssignUserSearch('');
                             setShowAssignModal(true);
                         }}
                         disabled={projects.length === 0 || users.length === 0}
@@ -713,13 +727,13 @@ export default function AdminPermissions() {
             </div>
 
             {showAssignModal && (
-                <div className="modal-backdrop" onClick={() => setShowAssignModal(false)}>
-                    <div className="modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+                <div className="modal-overlay" onClick={() => setShowAssignModal(false)}>
+                    <div className="modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
-                            <h3>Assign Project Permission</h3>
-                            <button className="btn btn-ghost btn-sm" onClick={() => setShowAssignModal(false)}>✕</button>
+                            <h3 className="modal-title">Assign Project Permission</h3>
+                            <button className="modal-close" onClick={() => setShowAssignModal(false)}>×</button>
                         </div>
-                        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                             <div className="form-group">
                                 <label className="form-label">Project</label>
                                 <select
@@ -732,20 +746,210 @@ export default function AdminPermissions() {
                                     ))}
                                 </select>
                             </div>
-                            <div className="form-group">
-                                <label className="form-label">User</label>
-                                <select
-                                    className="form-control"
-                                    value={assignUserId}
-                                    onChange={(e) => setAssignUserId(e.target.value)}
-                                >
-                                    {users.map((u) => (
-                                        <option key={u.id} value={u.id}>
-                                            {u.displayName || u.username} ({u.email || u.username}) — {formatRoleLabel(u.role)}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                            {(() => {
+                                const getUid = (val: any): string => {
+                                    if (!val) return '';
+                                    if (typeof val === 'string') return val.trim();
+                                    return String(val._id || val.id || '').trim();
+                                };
+                                const userById = new Map<string, User>();
+                                users.forEach(u => userById.set(u.id, u));
+
+                                const pmUsers = users.filter(u => u.role === 'project_manager');
+
+                                // Filter users by selected team or project manager
+                                let teamScopedUsers = users;
+                                if (assignTeamFilter.startsWith('team:')) {
+                                    const tid = assignTeamFilter.slice(5);
+                                    const team = teams.find(t => String(t._id || t.id) === tid);
+                                    if (team) {
+                                        const allowedIds = new Set<string>();
+                                        const tMembers = Array.isArray(team.members) ? team.members : (Array.isArray(team.users) ? team.users : []);
+                                        const tLeads = Array.isArray(team.lead) ? team.lead : (team.lead ? [team.lead] : []);
+                                        tMembers.concat(tLeads).forEach((m: any) => {
+                                            const mid = getUid(m);
+                                            if (mid) allowedIds.add(mid);
+                                        });
+                                        const pmId = getUid(team.project_manager);
+                                        if (pmId) allowedIds.add(pmId);
+                                        const apmId = getUid(team.assistant_project_manager);
+                                        if (apmId) allowedIds.add(apmId);
+                                        users.forEach(u => {
+                                            if (getUid((u as any).team) === tid) allowedIds.add(u.id);
+                                        });
+                                        teamScopedUsers = users.filter(u => allowedIds.has(u.id));
+                                    }
+                                } else if (assignTeamFilter.startsWith('pm:')) {
+                                    const pmId = assignTeamFilter.slice(3);
+                                    const allowedIds = new Set<string>([pmId]);
+                                    teams.forEach(t => {
+                                        if (getUid(t.project_manager) === pmId) {
+                                            const tMembers = Array.isArray(t.members) ? t.members : (Array.isArray(t.users) ? t.users : []);
+                                            const tLeads = Array.isArray(t.lead) ? t.lead : (t.lead ? [t.lead] : []);
+                                            tMembers.concat(tLeads).forEach((m: any) => {
+                                                const mid = getUid(m);
+                                                if (mid) allowedIds.add(mid);
+                                            });
+                                        }
+                                    });
+                                    users.forEach(u => {
+                                        if (getUid((u as any).project_manager) === pmId) allowedIds.add(u.id);
+                                    });
+                                    teamScopedUsers = users.filter(u => allowedIds.has(u.id));
+                                }
+
+                                const visibleModalUsers = teamScopedUsers.filter((u) => {
+                                    const q = assignUserSearch.trim().toLowerCase();
+                                    if (!q) return true;
+                                    return (
+                                        (u.displayName || '').toLowerCase().includes(q) ||
+                                        (u.username || '').toLowerCase().includes(q) ||
+                                        (u.email || '').toLowerCase().includes(q) ||
+                                        formatRoleLabel(u.role).toLowerCase().includes(q)
+                                    );
+                                });
+
+                                const allVisibleSelected = visibleModalUsers.length > 0 && visibleModalUsers.every(u => assignUserIds.includes(u.id));
+
+                                return (
+                                    <>
+                                        <div className="form-group">
+                                            <label className="form-label">Team / Project Manager</label>
+                                            <select
+                                                className="form-control"
+                                                value={assignTeamFilter}
+                                                onChange={(e) => setAssignTeamFilter(e.target.value)}
+                                            >
+                                                <option value="all">All Teams &amp; Users ({users.length})</option>
+                                                {teams.length > 0 && (
+                                                    <optgroup label="Teams">
+                                                        {teams.map((t) => {
+                                                            const tid = String(t._id || t.id);
+                                                            const pmId = getUid(t.project_manager);
+                                                            const pmName = (typeof t.project_manager === 'object' ? (t.project_manager?.displayName || t.project_manager?.username) : '') || userById.get(pmId)?.displayName || userById.get(pmId)?.username || '';
+                                                            return (
+                                                                <option key={tid} value={`team:${tid}`}>
+                                                                    {t.name}{pmName ? ` — PM: ${pmName}` : ''}
+                                                                </option>
+                                                            );
+                                                        })}
+                                                    </optgroup>
+                                                )}
+                                                {pmUsers.length > 0 && (
+                                                    <optgroup label="Project Managers">
+                                                        {pmUsers.map((pm) => (
+                                                            <option key={pm.id} value={`pm:${pm.id}`}>
+                                                                PM: {pm.displayName || pm.username}
+                                                            </option>
+                                                        ))}
+                                                    </optgroup>
+                                                )}
+                                            </select>
+                                        </div>
+
+                                        <div className="form-group">
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                                                <label className="form-label" style={{ margin: 0 }}>
+                                                    Users {assignUserIds.length > 0 && <span style={{ color: 'var(--color-primary)', fontWeight: 600 }}>({assignUserIds.length} selected)</span>}
+                                                </label>
+                                                <div style={{ display: 'flex', gap: 10 }}>
+                                                    {visibleModalUsers.length > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (allVisibleSelected) {
+                                                                    const visibleSet = new Set(visibleModalUsers.map(u => u.id));
+                                                                    setAssignUserIds(prev => prev.filter(id => !visibleSet.has(id)));
+                                                                } else {
+                                                                    setAssignUserIds(prev => Array.from(new Set([...prev, ...visibleModalUsers.map(u => u.id)])));
+                                                                }
+                                                            }}
+                                                            style={{ background: 'none', border: 'none', color: 'var(--color-primary)', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                                                        >
+                                                            {allVisibleSelected ? 'Deselect All' : `Select All (${visibleModalUsers.length})`}
+                                                        </button>
+                                                    )}
+                                                    {assignUserIds.length > 0 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setAssignUserIds([])}
+                                                            style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', fontSize: 12, cursor: 'pointer', padding: 0 }}
+                                                        >
+                                                            Clear
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                placeholder="Search users by name, email, or role..."
+                                                value={assignUserSearch}
+                                                onChange={(e) => setAssignUserSearch(e.target.value)}
+                                                style={{ marginBottom: 8, height: 34, fontSize: 13 }}
+                                            />
+                                            <div style={{
+                                                maxHeight: 200,
+                                                overflowY: 'auto',
+                                                border: '1px solid var(--color-border)',
+                                                borderRadius: 8,
+                                                backgroundColor: '#fff',
+                                            }}>
+                                                {visibleModalUsers.length === 0 ? (
+                                                    <div style={{ padding: '18px 12px', textAlign: 'center', fontSize: 12.5, color: 'var(--color-text-muted)' }}>
+                                                        No users found for this team/filter.
+                                                    </div>
+                                                ) : (
+                                                    visibleModalUsers.map((u) => {
+                                                        const checked = assignUserIds.includes(u.id);
+                                                        return (
+                                                            <label
+                                                                key={u.id}
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    gap: 10,
+                                                                    padding: '8px 12px',
+                                                                    cursor: 'pointer',
+                                                                    borderBottom: '1px solid var(--color-border-light)',
+                                                                    backgroundColor: checked ? '#eff6ff' : 'transparent',
+                                                                    margin: 0,
+                                                                    fontSize: 13,
+                                                                }}
+                                                            >
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={checked}
+                                                                    onChange={() => {
+                                                                        setAssignUserIds((prev) =>
+                                                                            prev.includes(u.id)
+                                                                                ? prev.filter((id) => id !== u.id)
+                                                                                : [...prev, u.id]
+                                                                        );
+                                                                    }}
+                                                                />
+                                                                <div style={{ minWidth: 0, flex: 1 }}>
+                                                                    <div style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                                                                        {u.displayName || u.username}
+                                                                        <span style={{ fontWeight: 400, color: 'var(--color-text-muted)', marginLeft: 6, fontSize: 12 }}>
+                                                                            {formatRoleLabel(u.role)}
+                                                                        </span>
+                                                                    </div>
+                                                                    {u.email && (
+                                                                        <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>
+                                                                            {u.email}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </label>
+                                                        );
+                                                    })
+                                                )}
+                                            </div>
+                                        </div>
+                                    </>
+                                );
+                            })()}
                             <div className="form-group">
                                 <label className="form-label">Permission Level</label>
                                 <select
@@ -758,14 +962,14 @@ export default function AdminPermissions() {
                                     <option value="admin">Admin — Full project control</option>
                                 </select>
                             </div>
-                        </div>
-                        <div className="modal-footer">
-                            <button className="btn btn-secondary" onClick={() => setShowAssignModal(false)} disabled={saving}>
-                                Cancel
-                            </button>
-                            <button className="btn btn-primary" onClick={handleCreateAssignment} disabled={saving || !assignProjectId || !assignUserId}>
-                                {saving ? 'Saving...' : 'Save Permission'}
-                            </button>
+                            <div className="form-actions" style={{ marginTop: 6, paddingTop: 14, borderTop: '1px solid var(--color-border-light)' }}>
+                                <button className="btn btn-secondary" onClick={() => setShowAssignModal(false)} disabled={saving}>
+                                    Cancel
+                                </button>
+                                <button className="btn btn-primary" onClick={handleCreateAssignment} disabled={saving || !assignProjectId || assignUserIds.length === 0}>
+                                    {saving ? 'Saving...' : `Save Permission${assignUserIds.length > 1 ? ` (${assignUserIds.length})` : ''}`}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

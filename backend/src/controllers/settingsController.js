@@ -3,6 +3,15 @@ const path = require('path');
 const fs = require('fs');
 const { logActivity } = require('../utils/logger');
 
+const DEFAULT_ROLE_PERMISSIONS = [
+    { id: 'super_admin', name: 'Super Admin', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+    { id: 'project_manager', name: 'Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+    { id: 'team_lead', name: 'Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+    { id: 'assistant_project_manager', name: 'Assistant Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+    { id: 'assistant_team_lead', name: 'Asst. Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+    { id: 'team_member', name: 'Team Member', description: 'Editor access — assigned projects only', projects: 'Editor', rfi: 'Editor', drawings: 'Editor' },
+];
+
 /**
  * Get System Settings
  */
@@ -14,6 +23,9 @@ exports.getSettings = async (req, res) => {
     // Never expose SMTP password to frontend
     const safeSettings = settings.toObject();
     if (safeSettings.smtpPass) safeSettings.smtpPass = '••••••••';
+    if (!Array.isArray(safeSettings.rolePermissions) || safeSettings.rolePermissions.length === 0) {
+        safeSettings.rolePermissions = DEFAULT_ROLE_PERMISSIONS;
+    }
     res.json(safeSettings);
 };
 
@@ -28,7 +40,7 @@ exports.updateSettings = async (req, res) => {
 
     const { 
         timezone, dateFormat, emailNotifications, weeklyProgresss, weeklyProgressDay, weeklyProgressTime, darkMode,
-        twoFactor, rfiAutoNumber, activityLogging, moduleProjects, moduleRfi, moduleReports
+        twoFactor, rfiAutoNumber, activityLogging, moduleProjects, moduleRfi, moduleReports, rolePermissions
     } = req.body;
 
     if (timezone !== undefined) settings.timezone = timezone;
@@ -44,6 +56,7 @@ exports.updateSettings = async (req, res) => {
     if (moduleProjects !== undefined) settings.moduleProjects = moduleProjects;
     if (moduleRfi !== undefined) settings.moduleRfi = moduleRfi;
     if (moduleReports !== undefined) settings.moduleReports = moduleReports;
+    if (Array.isArray(rolePermissions)) settings.rolePermissions = rolePermissions;
 
     if (req.user && req.user._id) {
         settings.updatedBy = req.user._id;
@@ -73,6 +86,9 @@ exports.updateSettings = async (req, res) => {
     if (activityLogging !== undefined) changeList.push(`Activity Logging: ${activityLogging ? 'Enabled' : 'Disabled'}`);
     if (moduleProjects !== undefined || moduleRfi !== undefined || moduleReports !== undefined) {
         changeList.push('Modules Access Updated');
+    }
+    if (Array.isArray(rolePermissions)) {
+        changeList.push('Role-Based Access Control Updated');
     }
 
     const eventDesc = changeList.length > 0 ? changeList.join('; ') : 'General system preferences updated';

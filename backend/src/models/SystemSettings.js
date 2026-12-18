@@ -29,6 +29,26 @@ const systemSettingsSchema = new mongoose.Schema({
     projectManagerEmails: { type: [String], default: [] },
     teamLeadEmails: { type: [String], default: [] },
 
+    // Role-based access control matrix
+    rolePermissions: {
+        type: [{
+            id: { type: String, required: true },
+            name: { type: String, required: true },
+            description: { type: String, default: '' },
+            projects: { type: String, enum: ['Full', 'Editor', 'Viewer', 'None'], default: 'Full' },
+            rfi: { type: String, enum: ['Full', 'Editor', 'Viewer', 'None'], default: 'Full' },
+            drawings: { type: String, enum: ['Full', 'Editor', 'Viewer', 'None'], default: 'Full' },
+        }],
+        default: [
+            { id: 'super_admin', name: 'Super Admin', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+            { id: 'project_manager', name: 'Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+            { id: 'team_lead', name: 'Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+            { id: 'assistant_project_manager', name: 'Assistant Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+            { id: 'assistant_team_lead', name: 'Asst. Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+            { id: 'team_member', name: 'Team Member', description: 'Editor access — assigned projects only', projects: 'Editor', rfi: 'Editor', drawings: 'Editor' },
+        ],
+    },
+
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' }
 }, { timestamps: true });
 

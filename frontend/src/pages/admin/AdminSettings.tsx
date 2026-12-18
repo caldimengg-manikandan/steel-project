@@ -95,6 +95,20 @@ export default function AdminSettings() {
     const isSuperAdmin = user?.role === 'superadmin' || user?.role === 'admin';
     const [activeTab, setActiveTab] = useState<TabId>('access');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
+    const [roleForm, setRoleForm] = useState<{
+        name: string;
+        description: string;
+        projects: 'Full' | 'Editor' | 'Viewer' | 'None';
+        rfi: 'Full' | 'Editor' | 'Viewer' | 'None';
+        drawings: 'Full' | 'Editor' | 'Viewer' | 'None';
+    }>({
+        name: '',
+        description: '',
+        projects: 'Full',
+        rfi: 'Full',
+        drawings: 'Full',
+    });
     const [logSearch, setLogSearch] = useState('');
     const [logCategory, setLogCategory] = useState<'all' | 'auth' | 'config' | 'projects' | 'modules'>('all');
     const [logs, setLogs] = useState<any[]>([]);
@@ -313,7 +327,17 @@ export default function AdminSettings() {
                     {activeTab === 'access' && (
                         <>
                             <Card title="Role-Based Access Control" action={
-                                <button className="btn btn-primary btn-sm" onClick={() => setIsModalOpen(true)}><IconPlus /> Create Role</button>
+                                <button className="btn btn-primary btn-sm" onClick={() => {
+                                    setEditingRoleId(null);
+                                    setRoleForm({
+                                        name: '',
+                                        description: '',
+                                        projects: 'Editor',
+                                        rfi: 'Editor',
+                                        drawings: 'Editor',
+                                    });
+                                    setIsModalOpen(true);
+                                }}><IconPlus /> Create Role</button>
                             }>
                                 <div className="table-wrapper">
                                     <table>
@@ -327,66 +351,54 @@ export default function AdminSettings() {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <tr>
-                                                <td>
-                                                    <div style={{ fontWeight: 700, fontSize: 14 }}>Super Admin</div>
-                                                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Full system access — all modules</div>
-                                                </td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><button className="btn btn-ghost btn-sm btn-icon" onClick={() => navigate('/admin/permissions')}><IconEdit /></button></td>
-                                            </tr>
-                                            <tr>
-                                                <td>
-                                                    <div style={{ fontWeight: 700, fontSize: 14 }}>Project Manager</div>
-                                                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Full system access — all modules</div>
-                                                </td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><button className="btn btn-ghost btn-sm btn-icon" onClick={() => navigate('/admin/permissions')}><IconEdit /></button></td>
-                                            </tr>
-                                            <tr>
-                                                <td>
-                                                    <div style={{ fontWeight: 700, fontSize: 14 }}>Team Lead</div>
-                                                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Full system access — all modules</div>
-                                                </td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><button className="btn btn-ghost btn-sm btn-icon" onClick={() => navigate('/admin/permissions')}><IconEdit /></button></td>
-                                            </tr>
-                                            <tr>
-                                                <td>
-                                                    <div style={{ fontWeight: 700, fontSize: 14 }}>Assistant Project Manager</div>
-                                                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Full system access — all modules</div>
-                                                </td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><button className="btn btn-ghost btn-sm btn-icon" onClick={() => navigate('/admin/permissions')}><IconEdit /></button></td>
-                                            </tr>
-                                            <tr>
-                                                <td>
-                                                    <div style={{ fontWeight: 700, fontSize: 14 }}>Asst. Team Lead</div>
-                                                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Full system access — all modules</div>
-                                                </td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><span className="badge badge-success">Full</span></td>
-                                                <td><button className="btn btn-ghost btn-sm btn-icon" onClick={() => navigate('/admin/permissions')}><IconEdit /></button></td>
-                                            </tr>
-                                            <tr>
-                                                <td>
-                                                    <div style={{ fontWeight: 700, fontSize: 14 }}>Team Member</div>
-                                                    <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>Editor access — assigned projects only</div>
-                                                </td>
-                                                <td><span className="badge badge-info">Editor</span></td>
-                                                <td><span className="badge badge-info">Editor</span></td>
-                                                <td><span className="badge badge-info">Editor</span></td>
-                                                <td><button className="btn btn-ghost btn-sm btn-icon" onClick={() => navigate('/admin/permissions')}><IconEdit /></button></td>
-                                            </tr>
+                                            {(() => {
+                                                const defaultRoles = [
+                                                    { id: 'super_admin', name: 'Super Admin', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                                    { id: 'project_manager', name: 'Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                                    { id: 'team_lead', name: 'Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                                    { id: 'assistant_project_manager', name: 'Assistant Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                                    { id: 'assistant_team_lead', name: 'Asst. Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                                    { id: 'team_member', name: 'Team Member', description: 'Editor access — assigned projects only', projects: 'Editor', rfi: 'Editor', drawings: 'Editor' },
+                                                ];
+                                                const rolesList: any[] = Array.isArray((settings as any)?.rolePermissions) && (settings as any).rolePermissions.length > 0
+                                                    ? (settings as any).rolePermissions
+                                                    : defaultRoles;
+                                                const badgeCls = (lvl: string) =>
+                                                    lvl === 'Full' ? 'badge-success' : lvl === 'Editor' ? 'badge-info' : lvl === 'Viewer' ? 'badge-warning' : 'badge-danger';
+
+                                                return rolesList.map((role) => (
+                                                    <tr key={role.id || role.name}>
+                                                        <td>
+                                                            <div style={{ fontWeight: 700, fontSize: 14 }}>{role.name}</div>
+                                                            {role.description && (
+                                                                <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>{role.description}</div>
+                                                            )}
+                                                        </td>
+                                                        <td><span className={`badge ${badgeCls(role.projects)}`}>{role.projects}</span></td>
+                                                        <td><span className={`badge ${badgeCls(role.rfi)}`}>{role.rfi}</span></td>
+                                                        <td><span className={`badge ${badgeCls(role.drawings)}`}>{role.drawings}</span></td>
+                                                        <td>
+                                                            <button
+                                                                className="btn btn-ghost btn-sm btn-icon"
+                                                                title={`Edit ${role.name} access`}
+                                                                onClick={() => {
+                                                                    setEditingRoleId(role.id || role.name);
+                                                                    setRoleForm({
+                                                                        name: role.name || '',
+                                                                        description: role.description || '',
+                                                                        projects: role.projects || 'Full',
+                                                                        rfi: role.rfi || 'Full',
+                                                                        drawings: role.drawings || 'Full',
+                                                                    });
+                                                                    setIsModalOpen(true);
+                                                                }}
+                                                            >
+                                                                <IconEdit />
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ));
+                                            })()}
                                         </tbody>
                                     </table>
                                 </div>
@@ -917,16 +929,32 @@ export default function AdminSettings() {
             </div>
 
             {isModalOpen && (
-                <div className="modal-overlay">
-                    <div className="modal" style={{ maxWidth: 480 }}>
+                <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
+                    <div className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
-                            <h3 className="modal-title">Create New System Role</h3>
+                            <h3 className="modal-title">{editingRoleId ? `Edit Role Access — ${roleForm.name}` : 'Create New System Role'}</h3>
                             <button className="modal-close" onClick={() => setIsModalOpen(false)}>×</button>
                         </div>
                         <div className="modal-body">
                             <div className="form-group">
                                 <label className="form-label required">Role Name</label>
-                                <input type="text" className="form-control" placeholder="e.g. Quality Inspector" />
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. Quality Inspector"
+                                    value={roleForm.name}
+                                    onChange={(e) => setRoleForm(prev => ({ ...prev, name: e.target.value }))}
+                                />
+                            </div>
+                            <div className="form-group" style={{ marginTop: 12 }}>
+                                <label className="form-label">Description</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. Full system access — all modules"
+                                    value={roleForm.description}
+                                    onChange={(e) => setRoleForm(prev => ({ ...prev, description: e.target.value }))}
+                                />
                             </div>
 
                             <div style={{ marginTop: 20 }}>
@@ -939,49 +967,66 @@ export default function AdminSettings() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr>
-                                            <td style={{ border: 'none', padding: '8px 0' }}>Projects</td>
-                                            <td style={{ border: 'none', padding: '8px 0' }}>
-                                                <select className="form-control btn-sm">
-                                                    <option>Full Access</option>
-                                                    <option>Write</option>
-                                                    <option>Read Only</option>
-                                                    <option>No Access</option>
-                                                </select>
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td style={{ border: 'none', padding: '8px 0' }}>RFI</td>
-                                            <td style={{ border: 'none', padding: '8px 0' }}>
-                                                <select className="form-control btn-sm">
-                                                    <option>Full Access</option>
-                                                    <option>Write</option>
-                                                    <option>Read Only</option>
-                                                    <option>No Access</option>
-                                                </select>
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td style={{ border: 'none', padding: '8px 0' }}>Drawings</td>
-                                            <td style={{ border: 'none', padding: '8px 0' }}>
-                                                <select className="form-control btn-sm">
-                                                    <option>Full Access</option>
-                                                    <option>Write</option>
-                                                    <option>Read Only</option>
-                                                    <option>No Access</option>
-                                                </select>
-                                            </td>
-                                        </tr>
+                                        {(['projects', 'rfi', 'drawings'] as const).map((modKey) => (
+                                            <tr key={modKey}>
+                                                <td style={{ border: 'none', padding: '8px 0', textTransform: modKey === 'rfi' ? 'uppercase' : 'capitalize' }}>
+                                                    {modKey}
+                                                </td>
+                                                <td style={{ border: 'none', padding: '8px 0' }}>
+                                                    <select
+                                                        className="form-control btn-sm"
+                                                        value={roleForm[modKey]}
+                                                        onChange={(e) => setRoleForm(prev => ({ ...prev, [modKey]: e.target.value as 'Full' | 'Editor' | 'Viewer' | 'None' }))}
+                                                    >
+                                                        <option value="Full">Full</option>
+                                                        <option value="Editor">Editor</option>
+                                                        <option value="Viewer">Viewer</option>
+                                                        <option value="None">None</option>
+                                                    </select>
+                                                </td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                             </div>
 
                             <div className="form-actions">
                                 <button className="btn btn-secondary" onClick={() => setIsModalOpen(false)}>Cancel</button>
-                                <button className="btn btn-primary" onClick={() => {
-                                    setIsModalOpen(false);
-                                    showMessage('Success', 'Role created successfully!', 'success');
-                                }}>Save Role</button>
+                                <button
+                                    className="btn btn-primary"
+                                    disabled={!roleForm.name.trim()}
+                                    onClick={async () => {
+                                        const defaultRoles = [
+                                            { id: 'super_admin', name: 'Super Admin', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                            { id: 'project_manager', name: 'Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                            { id: 'team_lead', name: 'Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                            { id: 'assistant_project_manager', name: 'Assistant Project Manager', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                            { id: 'assistant_team_lead', name: 'Asst. Team Lead', description: 'Full system access — all modules', projects: 'Full', rfi: 'Full', drawings: 'Full' },
+                                            { id: 'team_member', name: 'Team Member', description: 'Editor access — assigned projects only', projects: 'Editor', rfi: 'Editor', drawings: 'Editor' },
+                                        ];
+                                        const currentRoles: any[] = Array.isArray((settings as any)?.rolePermissions) && (settings as any).rolePermissions.length > 0
+                                            ? (settings as any).rolePermissions
+                                            : defaultRoles;
+
+                                        let nextRoles: any[];
+                                        if (editingRoleId) {
+                                            nextRoles = currentRoles.map(r =>
+                                                (r.id || r.name) === editingRoleId
+                                                    ? { ...r, ...roleForm, name: roleForm.name.trim() }
+                                                    : r
+                                            );
+                                        } else {
+                                            const newId = roleForm.name.trim().toLowerCase().replace(/\s+/g, '_') + '_' + Date.now();
+                                            nextRoles = [...currentRoles, { id: newId, ...roleForm, name: roleForm.name.trim() }];
+                                        }
+
+                                        await updateSettings({ rolePermissions: nextRoles } as any);
+                                        setIsModalOpen(false);
+                                        showMessage('Success', editingRoleId ? 'Role access updated successfully!' : 'Role created successfully!', 'success');
+                                    }}
+                                >
+                                    Save Role
+                                </button>
                             </div>
                         </div>
                     </div>
