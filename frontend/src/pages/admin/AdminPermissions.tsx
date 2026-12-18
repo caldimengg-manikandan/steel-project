@@ -54,6 +54,11 @@ export default function AdminPermissions() {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedProjectFilter, setSelectedProjectFilter] = useState('all');
     const [selectedPermFilter, setSelectedPermFilter] = useState<'all' | Permission>('all');
+    const [expandedUserIds, setExpandedUserIds] = useState<Record<string, boolean>>({});
+
+    const toggleUserExpanded = (uid: string) => {
+        setExpandedUserIds((prev) => ({ ...prev, [uid]: !prev[uid] }));
+    };
 
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [assignProjectId, setAssignProjectId] = useState('');
@@ -124,8 +129,8 @@ export default function AdminPermissions() {
                         userId: uid,
                         displayName,
                         username,
-                        email: matchedUser?.email || '',
-                        userRole: matchedUser?.role || '',
+                        email: matchedUser?.email || a?.userId?.email || '',
+                        userRole: matchedUser?.role || a?.userId?.role || '',
                         permission: perm,
                         assignedAt: a?.assignedAt || p.updatedAt,
                         source: 'assignment',
@@ -351,7 +356,14 @@ export default function AdminPermissions() {
                             <option key={p.id} value={p.id}>{p.name}</option>
                         ))}
                     </select>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <div style={{
+                        display: 'inline-flex',
+                        backgroundColor: '#f1f5f9',
+                        padding: 3,
+                        borderRadius: 8,
+                        border: '1px solid var(--color-border-light)',
+                        gap: 2
+                    }}>
                         {(['all', 'viewer', 'editor', 'admin'] as const).map((perm) => {
                             const count = perm === 'all'
                                 ? filteredAssignments.length
@@ -362,10 +374,20 @@ export default function AdminPermissions() {
                                     key={perm}
                                     type="button"
                                     onClick={() => setSelectedPermFilter(perm)}
-                                    className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
-                                    style={{ borderRadius: 20, padding: '6px 12px', fontSize: 12.5, fontWeight: 600 }}
+                                    style={{
+                                        border: 'none',
+                                        borderRadius: 6,
+                                        padding: '5px 12px',
+                                        fontSize: 12.5,
+                                        fontWeight: isActive ? 600 : 500,
+                                        cursor: 'pointer',
+                                        backgroundColor: isActive ? '#ffffff' : 'transparent',
+                                        color: isActive ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                                        boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                                        transition: 'all 0.15s ease',
+                                    }}
                                 >
-                                    {perm === 'all' ? 'All' : PERM_LABEL[perm]} ({count})
+                                    {perm === 'all' ? 'All' : PERM_LABEL[perm]} <span style={{ opacity: 0.75, fontSize: 11.5 }}>({count})</span>
                                 </button>
                             );
                         })}
@@ -381,125 +403,306 @@ export default function AdminPermissions() {
                         ? filteredAssignments
                         : filteredAssignments.filter((a) => a.permission === selectedPermFilter);
 
+                    // Group visible assignments by user so the table stays compact (1 row per user)
+                    const userGroupsMap = new Map<string, {
+                        userId: string;
+                        displayName: string;
+                        username: string;
+                        email: string;
+                        userRole: string;
+                        items: Assignment[];
+                    }>();
+
+                    for (const a of visibleAssignments) {
+                        const existing = userGroupsMap.get(a.userId);
+                        if (existing) {
+                            existing.items.push(a);
+                        } else {
+                            userGroupsMap.set(a.userId, {
+                                userId: a.userId,
+                                displayName: a.displayName,
+                                username: a.username,
+                                email: a.email || '',
+                                userRole: a.userRole || '',
+                                items: [a],
+                            });
+                        }
+                    }
+
+                    const userGroups = Array.from(userGroupsMap.values()).sort((a, b) =>
+                        a.displayName.localeCompare(b.displayName)
+                    );
+
                     return (
-                        <div className="card" style={{ margin: 0, borderRadius: '12px', boxShadow: '0 4px 16px rgba(0,0,0,0.03)', border: '1px solid var(--color-border)', overflow: 'hidden' }}>
+                        <div className="card" style={{ margin: 0, borderRadius: '10px', boxShadow: '0 1px 4px rgba(15, 23, 42, 0.05)', border: '1px solid var(--color-border)', overflow: 'hidden', backgroundColor: '#fff' }}>
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '10px 18px',
+                                backgroundColor: '#f8fafc',
+                                borderBottom: '1px solid var(--color-border-light)',
+                                fontSize: 12.5,
+                                color: 'var(--color-text-muted)'
+                            }}>
+                                <span>
+                                    <strong style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>{userGroups.length}</strong> user{userGroups.length !== 1 ? 's' : ''} &middot; {visibleAssignments.length} project assignment{visibleAssignments.length !== 1 ? 's' : ''}
+                                </span>
+                                {userGroups.length > 0 && (
+                                    <div style={{ display: 'flex', gap: 6 }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const next: Record<string, boolean> = {};
+                                                userGroups.forEach(g => { next[g.userId] = true; });
+                                                setExpandedUserIds(next);
+                                            }}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                color: 'var(--color-primary)',
+                                                fontSize: 12,
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                padding: '2px 6px',
+                                            }}
+                                        >
+                                            Expand all
+                                        </button>
+                                        <span style={{ color: 'var(--color-border)' }}>|</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setExpandedUserIds({})}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                color: 'var(--color-text-muted)',
+                                                fontSize: 12,
+                                                fontWeight: 500,
+                                                cursor: 'pointer',
+                                                padding: '2px 6px',
+                                            }}
+                                        >
+                                            Collapse all
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
                             <div className="table-wrapper" style={{ border: 'none', boxShadow: 'none', borderRadius: 0 }}>
-                                <table>
+                                <table style={{ borderCollapse: 'collapse' }}>
                                     <thead>
-                                        <tr>
-                                            <th style={{ width: 50, textAlign: 'center' }}>#</th>
-                                            <th>User</th>
-                                            <th>Role</th>
-                                            <th>Project</th>
-                                            <th style={{ width: 170 }}>Permission</th>
-                                            <th style={{ width: 130, textAlign: 'right' }}>Action</th>
+                                        <tr style={{ backgroundColor: '#ffffff', borderBottom: '1px solid var(--color-border-light)' }}>
+                                            <th style={{ width: 48, textAlign: 'center', fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>#</th>
+                                            <th style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>USER</th>
+                                            <th style={{ width: 200, fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>ROLE</th>
+                                            <th style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>ASSIGNED PROJECTS</th>
+                                            <th style={{ width: 110, textAlign: 'right', fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>ACCESS</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {visibleAssignments.length === 0 ? (
+                                        {userGroups.length === 0 ? (
                                             <tr>
-                                                <td colSpan={6} className="table-empty" style={{ padding: '32px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-                                                    No permission assignments match the current filter.
+                                                <td colSpan={5} className="table-empty" style={{ padding: '40px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                                                    No users with permissions match the current filter.
                                                 </td>
                                             </tr>
                                         ) : (
-                                            visibleAssignments.map((a, idx) => (
-                                                <tr key={a.id}>
-                                                    <td style={{ textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 12.5 }}>
-                                                        {idx + 1}
-                                                    </td>
-                                                    <td>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                                            <div style={{
-                                                                width: 30, height: 30,
-                                                                borderRadius: '50%',
-                                                                background: 'var(--color-primary-light)',
-                                                                color: 'var(--color-primary)',
-                                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                                fontSize: 11, fontWeight: 700,
-                                                                border: '1px solid #93c5fd',
-                                                                flexShrink: 0,
-                                                            }}>
-                                                                {getInitials(a.displayName)}
-                                                            </div>
-                                                            <div style={{ minWidth: 0 }}>
-                                                                <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--color-text-primary)' }}>
-                                                                    {a.displayName}
-                                                                    {a.username && a.username !== a.displayName && (
-                                                                        <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-text-muted)', marginLeft: 6 }}>
-                                                                            (@{a.username})
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                                {a.email && (
-                                                                    <div style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>
-                                                                        {a.email}
+                                            userGroups.map((grp, idx) => {
+                                                const isExpanded = !!expandedUserIds[grp.userId];
+                                                const permSummary = [
+                                                    grp.items.filter(i => i.permission === 'admin').length > 0 && `${grp.items.filter(i => i.permission === 'admin').length} Admin`,
+                                                    grp.items.filter(i => i.permission === 'editor').length > 0 && `${grp.items.filter(i => i.permission === 'editor').length} Editor`,
+                                                    grp.items.filter(i => i.permission === 'viewer').length > 0 && `${grp.items.filter(i => i.permission === 'viewer').length} Viewer`,
+                                                ].filter(Boolean).join(' · ');
+
+                                                return (
+                                                    <>
+                                                        <tr
+                                                            key={grp.userId}
+                                                            onClick={() => toggleUserExpanded(grp.userId)}
+                                                            style={{
+                                                                cursor: 'pointer',
+                                                                backgroundColor: isExpanded ? '#f8fafc' : '#ffffff',
+                                                                transition: 'background-color 0.12s ease',
+                                                            }}
+                                                        >
+                                                            <td style={{ textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 12.5 }}>
+                                                                {idx + 1}
+                                                            </td>
+                                                            <td>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                                                                    <div style={{
+                                                                        width: 34, height: 34,
+                                                                        borderRadius: '50%',
+                                                                        background: '#eff6ff',
+                                                                        color: '#1d4ed8',
+                                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                                        fontSize: 11.5, fontWeight: 700,
+                                                                        border: '1px solid #bfdbfe',
+                                                                        flexShrink: 0,
+                                                                    }}>
+                                                                        {getInitials(grp.displayName)}
                                                                     </div>
+                                                                    <div style={{ minWidth: 0 }}>
+                                                                        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--color-text-primary)', lineHeight: 1.3 }}>
+                                                                            {grp.displayName}
+                                                                            {grp.username && grp.username !== grp.displayName && (
+                                                                                <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--color-text-muted)', marginLeft: 5 }}>
+                                                                                    @{grp.username}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        {grp.email && (
+                                                                            <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 1 }}>
+                                                                                {grp.email}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                            <td>
+                                                                {grp.userRole ? (
+                                                                    <span style={{
+                                                                        fontSize: 11.5,
+                                                                        fontWeight: 500,
+                                                                        padding: '3px 9px',
+                                                                        borderRadius: 6,
+                                                                        backgroundColor: '#f1f5f9',
+                                                                        color: '#334155',
+                                                                        border: '1px solid #e2e8f0',
+                                                                        display: 'inline-block',
+                                                                    }}>
+                                                                        {formatRoleLabel(grp.userRole)}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>—</span>
                                                                 )}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                                            {a.userRole && (
-                                                                <span style={{
-                                                                    fontSize: 11,
-                                                                    fontWeight: 600,
-                                                                    padding: '2px 8px',
-                                                                    borderRadius: '10px',
-                                                                    backgroundColor: '#e2e8f0',
-                                                                    color: '#334155',
-                                                                }}>
-                                                                    {formatRoleLabel(a.userRole)}
-                                                                </span>
-                                                            )}
-                                                            {a.projectRoleLabel && (
-                                                                <span style={{
-                                                                    fontSize: 11,
-                                                                    fontWeight: 600,
-                                                                    padding: '2px 8px',
-                                                                    borderRadius: '10px',
-                                                                    backgroundColor: '#dbeafe',
-                                                                    color: '#1d4ed8',
-                                                                }}>
-                                                                    {a.projectRoleLabel}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    <td style={{ fontWeight: 500, fontSize: 13.5, color: 'var(--color-text-primary)' }}>
-                                                        {a.projectName}
-                                                    </td>
-                                                    <td>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                                            <select
-                                                                className="form-control form-control-sm"
-                                                                value={a.permission}
-                                                                onChange={(e) => handlePermissionChange(a.projectId, a.userId, e.target.value as Permission)}
-                                                                style={{ padding: '4px 10px', fontSize: 12.5, minWidth: 110, height: 32, borderRadius: 6 }}
-                                                                title="Change permission level"
-                                                            >
-                                                                <option value="viewer">Viewer</option>
-                                                                <option value="editor">Editor</option>
-                                                                <option value="admin">Admin</option>
-                                                            </select>
-                                                        </div>
-                                                    </td>
-                                                    <td style={{ textAlign: 'right' }}>
-                                                        {a.source === 'assignment' ? (
-                                                            <button
-                                                                className="btn btn-danger btn-sm"
-                                                                style={{ padding: '5px 10px', fontSize: 12, fontWeight: 500 }}
-                                                                onClick={() => handleRemove(a.projectId, a.userId)}
-                                                            >
-                                                                Revoke
-                                                            </button>
-                                                        ) : (
-                                                            <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>Project Role</span>
+                                                            </td>
+                                                            <td>
+                                                                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                                                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                                                                        {grp.items.length === 1
+                                                                            ? grp.items[0].projectName
+                                                                            : `${grp.items.length} Projects`}
+                                                                    </span>
+                                                                    <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>
+                                                                        {permSummary}
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+                                                            <td style={{ textAlign: 'right' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    style={{
+                                                                        display: 'inline-flex',
+                                                                        alignItems: 'center',
+                                                                        gap: 5,
+                                                                        padding: '5px 10px',
+                                                                        fontSize: 12,
+                                                                        fontWeight: 600,
+                                                                        borderRadius: 6,
+                                                                        border: '1px solid var(--color-border)',
+                                                                        backgroundColor: isExpanded ? 'var(--color-primary)' : '#ffffff',
+                                                                        color: isExpanded ? '#ffffff' : 'var(--color-text-primary)',
+                                                                        cursor: 'pointer',
+                                                                        transition: 'all 0.12s ease',
+                                                                    }}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        toggleUserExpanded(grp.userId);
+                                                                    }}
+                                                                >
+                                                                    <span>{isExpanded ? 'Close' : 'Manage'}</span>
+                                                                    <svg
+                                                                        viewBox="0 0 24 24"
+                                                                        fill="none"
+                                                                        stroke="currentColor"
+                                                                        strokeWidth="2.2"
+                                                                        width="13"
+                                                                        height="13"
+                                                                        style={{
+                                                                            transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                                                                            transition: 'transform 0.15s ease',
+                                                                        }}
+                                                                    >
+                                                                        <polyline points="6 9 12 15 18 9" />
+                                                                    </svg>
+                                                                </button>
+                                                            </td>
+                                                        </tr>
+                                                        {isExpanded && (
+                                                            <tr key={`${grp.userId}-details`}>
+                                                                <td colSpan={5} style={{ padding: '4px 18px 16px 64px', backgroundColor: '#f8fafc', borderBottom: '1px solid var(--color-border-light)' }}>
+                                                                    <div style={{
+                                                                        borderLeft: '3px solid var(--color-primary)',
+                                                                        backgroundColor: '#ffffff',
+                                                                        borderRadius: '0 8px 8px 0',
+                                                                        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                                                                        borderTop: '1px solid var(--color-border-light)',
+                                                                        borderRight: '1px solid var(--color-border-light)',
+                                                                        borderBottom: '1px solid var(--color-border-light)',
+                                                                        overflow: 'hidden',
+                                                                    }}>
+                                                                        <table style={{ width: '100%', margin: 0 }}>
+                                                                            <tbody>
+                                                                                {grp.items.map((a, pIdx) => (
+                                                                                    <tr key={a.id} style={{ borderTop: pIdx === 0 ? 'none' : '1px solid var(--color-border-light)' }}>
+                                                                                        <td style={{ padding: '9px 14px', fontWeight: 500, fontSize: 13, color: 'var(--color-text-primary)' }}>
+                                                                                            {a.projectName}
+                                                                                        </td>
+                                                                                        <td style={{ padding: '9px 12px', width: 150 }}>
+                                                                                            {a.projectRoleLabel ? (
+                                                                                                <span style={{
+                                                                                                    fontSize: 11,
+                                                                                                    fontWeight: 600,
+                                                                                                    padding: '2px 8px',
+                                                                                                    borderRadius: 6,
+                                                                                                    backgroundColor: '#eff6ff',
+                                                                                                    color: '#1d4ed8',
+                                                                                                }}>
+                                                                                                    {a.projectRoleLabel}
+                                                                                                </span>
+                                                                                            ) : (
+                                                                                                <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>Direct Assignment</span>
+                                                                                            )}
+                                                                                        </td>
+                                                                                        <td style={{ padding: '9px 12px', width: 150 }}>
+                                                                                            <select
+                                                                                                className="form-control form-control-sm"
+                                                                                                value={a.permission}
+                                                                                                onChange={(e) => handlePermissionChange(a.projectId, a.userId, e.target.value as Permission)}
+                                                                                                style={{ padding: '4px 10px', fontSize: 12, minWidth: 115, height: 30, borderRadius: 6 }}
+                                                                                                title="Change permission level"
+                                                                                            >
+                                                                                                <option value="viewer">Viewer</option>
+                                                                                                <option value="editor">Editor</option>
+                                                                                                <option value="admin">Admin</option>
+                                                                                            </select>
+                                                                                        </td>
+                                                                                        <td style={{ padding: '9px 14px', width: 110, textAlign: 'right' }}>
+                                                                                            {a.source === 'assignment' ? (
+                                                                                                <button
+                                                                                                    className="btn btn-danger btn-sm"
+                                                                                                    style={{ padding: '4px 10px', fontSize: 11.5, fontWeight: 500, borderRadius: 6 }}
+                                                                                                    onClick={() => handleRemove(a.projectId, a.userId)}
+                                                                                                >
+                                                                                                    Revoke
+                                                                                                </button>
+                                                                                            ) : (
+                                                                                                <span style={{ fontSize: 11.5, color: 'var(--color-text-muted)' }}>Project Role</span>
+                                                                                            )}
+                                                                                        </td>
+                                                                                    </tr>
+                                                                                ))}
+                                                                            </tbody>
+                                                                        </table>
+                                                                    </div>
+                                                                </td>
+                                                            </tr>
                                                         )}
-                                                    </td>
-                                                </tr>
-                                            ))
+                                                    </>
+                                                );
+                                            })
                                         )}
                                     </tbody>
                                 </table>
