@@ -106,11 +106,10 @@ const generateSowRows = (countVal: string, nameVal: string, currentRows: any[], 
     }
 
     let newRows = [...currentRows];
-    const today = new Date().toISOString().split('T')[0];
     
     if (count > newRows.length) {
         for (let i = newRows.length; i < count; i++) {
-            newRows.push({ name: '', percentage: 0, approval: 0, fabrication: 0, status: 'Yet to Start', approvalDate: today, fabricationDate: null });
+            newRows.push({ name: '', percentage: 0, approval: 0, fabrication: 0, status: 'Yet to Start', approvalDate: null, fabricationDate: null });
         }
     } else if (count < newRows.length) {
         newRows = newRows.slice(0, count);
@@ -826,24 +825,23 @@ export default function AdminProjects() {
         try {
             setActionLoading(true);
             setModalError('');
-            const today = new Date().toISOString().split('T')[0];
             const preparedScopeOfWork = (editTarget.scopeOfWork || []).map(s => ({
                 ...s,
-                approvalDate: s.approvalDate || today,
+                approvalDate: s.approvalDate || null,
                 fabricationDate: s.fabricationDate || null,
                 sequences: (s.sequences || []).map((seq: any) => ({
                     ...seq,
-                    approvalDate: seq.approvalDate || today,
+                    approvalDate: seq.approvalDate || null,
                     fabricationDate: seq.fabricationDate || null
                 }))
             }));
             const preparedAdditionalScopeOfWork = (editTarget.additionalScopeOfWork || []).map(s => ({
                 ...s,
-                approvalDate: s.approvalDate || today,
+                approvalDate: s.approvalDate || null,
                 fabricationDate: s.fabricationDate || null,
                 sequences: (s.sequences || []).map((seq: any) => ({
                     ...seq,
-                    approvalDate: seq.approvalDate || today,
+                    approvalDate: seq.approvalDate || null,
                     fabricationDate: seq.fabricationDate || null
                 }))
             }));
@@ -851,14 +849,14 @@ export default function AdminProjects() {
                 ? (preparedScopeOfWork || []).map((s: any) => ({
                     name: s.name,
                     status: s.status === 'Completed' ? 'Completed' : 'Not Completed',
-                    approvalDate: s.sequences?.[0]?.approvalDate || s.approvalDate || today,
+                    approvalDate: s.sequences?.[0]?.approvalDate || s.approvalDate || null,
                     fabricationDate: s.sequences?.[0]?.fabricationDate || s.fabricationDate || null
                 }))
                 : (editTarget.trackingMode === 'sow'
                     ? (preparedScopeOfWork || []).flatMap(s => s.sequences || [])
                     : (editTarget.sequences || []).map((seq: any) => ({
                         ...seq,
-                        approvalDate: seq.approvalDate || today
+                        approvalDate: seq.approvalDate || null
                     })));
 
             const { project } = await adminUpdateProject(editTarget.id, {
@@ -1657,13 +1655,12 @@ export default function AdminProjects() {
                                                                     }
                                                                     globalSeqCount += currentSeqs.length;
                                                                     
-                                                                    const today = new Date().toISOString().split('T')[0];
                                                                     const newSeqs = [];
                                                                     for(let i = 0; i < count; i++) {
                                                                         newSeqs.push({
                                                                             name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`,
                                                                             status: 'Not Completed',
-                                                                            approvalDate: today,
+                                                                            approvalDate: '',
                                                                             fabricationDate: ''
                                                                         });
                                                                     }
@@ -2181,7 +2178,7 @@ export default function AdminProjects() {
                                                                               
                                                                               const newSeqs = [];
                                                                               for(let i = 0; i < count; i++) {
-                                                                                  newSeqs.push({ name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`, status: 'Not Completed', approvalDate: new Date().toISOString().split('T')[0], fabricationDate: '' });
+                                                                                  newSeqs.push({ name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`, status: 'Not Completed', approvalDate: '', fabricationDate: '' });
                                                                               }
                                                                               
                                                                               newSow[idx] = { ...newSow[idx], sequences: [...currentSeqs, ...newSeqs] };
@@ -2421,7 +2418,7 @@ export default function AdminProjects() {
                                                                               
                                                                               const newSeqs = [];
                                                                               for(let i = 0; i < count; i++) {
-                                                                                  newSeqs.push({ name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`, status: 'Not Completed', approvalDate: new Date().toISOString().split('T')[0], fabricationDate: '' });
+                                                                                  newSeqs.push({ name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`, status: 'Not Completed', approvalDate: '', fabricationDate: '' });
                                                                               }
                                                                               
                                                                               newSow[idx] = { ...newSow[idx], sequences: [...currentSeqs, ...newSeqs] };
@@ -2605,7 +2602,7 @@ export default function AdminProjects() {
                                                         globalSeqCount += currentSeqs.length;
                                                         const newSeqs = [];
                                                         for (let i = 0; i < count; i++) {
-                                                            newSeqs.push({ name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`, status: 'Not Completed', approvalDate: new Date().toISOString().split('T')[0], fabricationDate: '' });
+                                                            newSeqs.push({ name: `SEQ${String(globalSeqCount + i).padStart(2, '0')}`, status: 'Not Completed', approvalDate: '', fabricationDate: '' });
                                                         }
                                                         newSow[sowIdx] = { ...newSow[sowIdx], sequences: [...currentSeqs, ...newSeqs] };
                                                         setEditTarget({ ...editTarget, scopeOfWork: newSow });

@@ -348,10 +348,45 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
         if (data.reportCirculatedTo1) summarySheet.getCell('D9').value = data.reportCirculatedTo1;
         if (data.caldimProjectManager) summarySheet.getCell('D10').value = data.caldimProjectManager;
         if (data.reportCirculatedTo2) summarySheet.getCell('D11').value = data.reportCirculatedTo2;
-        if (data.projectType) summarySheet.getCell('F14').value = data.projectType;
-        if (data.projectDescription) {
-            summarySheet.getCell('B15').value = data.projectDescription;
+        // Place Project Description immediately below "Project Description" (B13),
+        // followed by "Project Type : ..." on row 16 and its value on row 17.
+        try { summarySheet.unMergeCells('B14:E14'); } catch (_) {}
+        try { summarySheet.unMergeCells('B15:N17'); } catch (_) {}
+
+        const outerRightBorder = summarySheet.getCell('N15').border?.right || { style: 'medium', color: { argb: 'FF000000' } };
+        const projectTypeLabel = 'Project Type : (Residential / Commercial / Industrial / Etc..)';
+
+        for (let r = 14; r <= 17; r++) {
+            for (let c = 2; c <= 14; c++) {
+                summarySheet.getRow(r).getCell(c).value = null;
+            }
+            summarySheet.getRow(r).getCell(14).border = {
+                ...summarySheet.getRow(r).getCell(14).border,
+                right: outerRightBorder,
+            };
         }
+
+        summarySheet.mergeCells('B14:N15');
+        const descCell = summarySheet.getCell('B14');
+        descCell.value = data.projectDescription || '';
+        descCell.font = { size: 11, name: 'Calibri' };
+        descCell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+        summarySheet.getRow(14).height = 25;
+        summarySheet.getRow(15).height = 50;
+
+        summarySheet.mergeCells('B16:N16');
+        const typeLabelCell = summarySheet.getCell('B16');
+        typeLabelCell.value = projectTypeLabel;
+        typeLabelCell.font = { italic: true, color: { argb: 'FF595959' }, size: 11, name: 'Calibri' };
+        typeLabelCell.alignment = { horizontal: 'left', vertical: 'middle' };
+        summarySheet.getRow(16).height = 20;
+
+        summarySheet.mergeCells('B17:N17');
+        const typeValueCell = summarySheet.getCell('B17');
+        typeValueCell.value = data.projectType || '';
+        typeValueCell.font = { size: 11, name: 'Calibri' };
+        typeValueCell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+        summarySheet.getRow(17).height = 22;
         if (data.projectStatusLastWeek) {
             summarySheet.getCell('B20').value = data.projectStatusLastWeek;
         }
