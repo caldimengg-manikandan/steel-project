@@ -214,7 +214,19 @@ async function syncReportEditsBackToExtractions(projectId, req, rfiData, cdrfiDa
                     if (row.caldimSk !== undefined) item.skNumber = row.caldimSk;
                     if (row.description !== undefined) item.description = row.description;
                     if (row.response !== undefined) item.response = row.response;
-                    if (row.status !== undefined) item.status = String(row.status || 'OPEN').toUpperCase();
+                    const hasResp = !!(
+                        (item.response && String(item.response).trim() !== '') ||
+                        item.responseAttachmentUrl ||
+                        item.responseAttachmentName ||
+                        item.responseAttachmentGridFsId ||
+                        item.responseAttachmentStorageGatewayPath
+                    );
+                    if (hasResp) {
+                        item.status = 'CLOSED';
+                        row.status = 'CLOSED';
+                    } else if (row.status !== undefined) {
+                        item.status = String(row.status || 'OPEN').toUpperCase();
+                    }
                     if (row.clientRfiNumber !== undefined) item.clientRfiNumber = row.clientRfiNumber;
                     if (row.priority !== undefined) item.priority = row.priority;
                     if (row.seqArea !== undefined) item.seqArea = row.seqArea;
@@ -252,7 +264,7 @@ async function syncReportEditsBackToExtractions(projectId, req, rfiData, cdrfiDa
                             skNumber: sk,
                             refDrawing: `${sk} (Manual Entry)`,
                             clientRfiNumber: row.clientRfiNumber || '',
-                            status: String(row.status || 'OPEN').toUpperCase(),
+                            status: (row.response && String(row.response).trim() !== '') ? 'CLOSED' : String(row.status || 'OPEN').toUpperCase(),
                             priority: row.priority || '',
                             seqArea: row.seqArea || '',
                             sentOn,
@@ -295,7 +307,19 @@ async function syncReportEditsBackToExtractions(projectId, req, rfiData, cdrfiDa
                     if (row.caldimCdrfiNo !== undefined) item.skNumber = row.caldimCdrfiNo;
                     if (row.description !== undefined) item.description = row.description;
                     if (row.response !== undefined) item.response = row.response;
-                    if (row.status !== undefined) item.status = String(row.status || 'OPEN').toUpperCase();
+                    const hasResp = !!(
+                        (item.response && String(item.response).trim() !== '') ||
+                        item.responseAttachmentUrl ||
+                        item.responseAttachmentName ||
+                        item.responseAttachmentGridFsId ||
+                        item.responseAttachmentStorageGatewayPath
+                    );
+                    if (hasResp) {
+                        item.status = 'CLOSED';
+                        row.status = 'CLOSED';
+                    } else if (row.status !== undefined) {
+                        item.status = String(row.status || 'OPEN').toUpperCase();
+                    }
                     if (row.clientCdrfiNo !== undefined) item.clientRfiNumber = row.clientCdrfiNo;
                     if (row.priority !== undefined) item.priority = row.priority;
                     if (row.seqArea !== undefined) item.seqArea = row.seqArea;
@@ -333,7 +357,7 @@ async function syncReportEditsBackToExtractions(projectId, req, rfiData, cdrfiDa
                             skNumber: sk,
                             refDrawing: `${sk} (Manual Entry)`,
                             clientRfiNumber: row.clientCdrfiNo || '',
-                            status: String(row.status || 'OPEN').toUpperCase(),
+                            status: (row.response && String(row.response).trim() !== '') ? 'CLOSED' : String(row.status || 'OPEN').toUpperCase(),
                             priority: row.priority || '',
                             seqArea: row.seqArea || '',
                             sentOn,
