@@ -1,4 +1,6 @@
 import { getProjectTargetSequences } from '../../utils/sequenceUtils';
+import SequenceSelectorBox from '../../components/SequenceSelectorBox';
+import DateInput from '../../components/DateInput';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { adminListProjects } from '../../services/projectApi';
@@ -9,6 +11,8 @@ import {
     getCdrfiExcelDownloadUrl,
     deleteCdrfiExtraction,
     updateCdrfiResponse,
+    editCdrfiQuestion,
+    reorderCdrfiQuestions,
     uploadCdrfiResponseAttachment,
     deleteCdrfiResponseAttachment,
     deleteCdrfiQuestion,
@@ -103,10 +107,16 @@ export default function AdminCdrfi() {
     const [responseEdits, setResponseEdits] = useState<Record<string, string>>({});
     const [remarksEdits, setRemarksEdits] = useState<Record<string, string>>({});
     const [clientRfiEdits, setClientRfiEdits] = useState<Record<string, string>>({});
+    const [receivedDateEdits, setReceivedDateEdits] = useState<Record<string, string>>({});
+    const [editingQuestionKey, setEditingQuestionKey] = useState<string | null>(null);
+    const [questionEditDrafts, setQuestionEditDrafts] = useState<Record<string, string>>({});
+    const [dragQuestion, setDragQuestion] = useState<{ extractionId: string; index: number } | null>(null);
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
     const [savingResponse, setSavingResponse] = useState<Record<string, boolean>>({});
     const [savedResponse, setSavedResponse] = useState<Record<string, boolean>>({});
     const [selectedSequences, setSelectedSequences] = useState<string[]>([]);
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    const [sentDate, setSentDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
     const [sequenceFilter, setSequenceFilter] = useState('');
 
     useEffect(() => {
@@ -266,7 +276,7 @@ export default function AdminCdrfi() {
             const executing = new Set<Promise<any>>();
             for (const chunk of chunks) {
                 const combinedSequences = Array.from(new Set([...selectedCategories, ...selectedSequences]));
-                const p = uploadCdrfiDrawing(projectId, chunk, undefined, combinedSequences)
+                const p = uploadCdrfiDrawing(projectId, chunk, undefined, combinedSequences, sentDate)
                     .then(() => loadExtractions(true));
                 executing.add(p);
                 p.finally(() => executing.delete(p));
@@ -303,7 +313,7 @@ export default function AdminCdrfi() {
         });
     };
 
-    const handleSaveResponse = async (extractionId: string, rfiIndex: number, responseText: string, remarksText: string, clientRfiNo: string) => {
+    const handleSaveResponse = async (extractionId: string, rfiIndex: number, responseText: string, remarksText: string, clientRfiNo: string, receivedDateVal?: string) => {
         const key = `${extractionId}_${rfiIndex}`;
         setSavingResponse(prev => ({ ...prev, [key]: true }));
         try {
@@ -313,7 +323,8 @@ export default function AdminCdrfi() {
                 rfiIndex,
                 responseText,
                 remarksText,
-                clientRfiNo
+                clientRfiNo,
+                receivedDateVal
             );
             setExtractions(prev => prev.map(ext => {
                 if (ext._id !== extractionId) return ext;
@@ -328,6 +339,51 @@ export default function AdminCdrfi() {
             showMessage('Save Failed', `Failed to save response: ${err.message}`, 'error');
         } finally {
             setSavingResponse(prev => ({ ...prev, [key]: false }));
+        }
+    };
+
+    const handleSaveQuestionEdit = async (extractionId: string, rfiIndex: number, newDescription: string) => {
+        const key = `${extractionId}_${rfiIndex}`;
+        setSavingResponse(prev => ({ ...prev, [key]: true }));
+        try {
+            const resData = await editCdrfiQuestion(
+                String(selectedProject._id || selectedProject.id),
+                extractionId,
+                rfiIndex,
+                newDescription
+            );
+            setExtractions(prev => prev.map(ext => {
+                if (ext._id !== extractionId) return ext;
+                const updatedRfis = ext.rfis.map((rfi: any, i: number) =>
+                    i === rfiIndex ? { ...rfi, description: resData.rfi?.description ?? newDescription } : rfi
+                );
+                return { ...ext, rfis: updatedRfis };
+            }));
+            setEditingQuestionKey(null);
+        } catch (err: any) {
+            showMessage('Update Failed', `Failed to update question: ${err.message}`, 'error');
+        } finally {
+            setSavingResponse(prev => ({ ...prev, [key]: false }));
+        }
+    };
+
+    const handleReorderQuestions = async (extractionId: string, fromIdx: number, toIdx: number) => {
+        if (fromIdx === toIdx) return;
+        const targetExt = extractions.find(e => e._id === extractionId);
+        if (!targetExt || !Array.isArray(targetExt.rfis)) return;
+        const nextRfis = [...targetExt.rfis];
+        const [moved] = nextRfis.splice(fromIdx, 1);
+        nextRfis.splice(toIdx, 0, moved);
+        setExtractions(prev => prev.map(ext => ext._id === extractionId ? { ...ext, rfis: nextRfis } : ext));
+        try {
+            await reorderCdrfiQuestions(
+                String(selectedProject._id || selectedProject.id),
+                extractionId,
+                nextRfis.map((r: any) => String(r._id))
+            );
+        } catch (err: any) {
+            showMessage('Reorder Failed', `Failed to save order: ${err.message}`, 'error');
+            loadExtractions(true);
         }
     };
 
@@ -349,7 +405,11 @@ export default function AdminCdrfi() {
                 return { ...ext, rfis: updatedRfis };
             }));
             if (resData.rfi?.response) {
-                setResponseEdits(prev => ({ ...prev, [key]: resData.rfi.response }));
+                setResponseEdits(prev => {
+                    const existingDraft = prev[key];
+                    if (existingDraft && existingDraft.trim() !== '') return prev;
+                    return { ...prev, [key]: resData.rfi.response };
+                });
             }
             setSavedResponse(prev => ({ ...prev, [key]: true }));
             setTimeout(() => setSavedResponse(prev => ({ ...prev, [key]: false })), 2000);
@@ -725,47 +785,29 @@ export default function AdminCdrfi() {
                                             {/* Target Sequences */}
                                             {sequencesToDisplay.length > 0 && (
                                                 <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14 }}>
-                                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                                                        Target Sequences
-                                                    </div>
-                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                                                        {sequencesToDisplay.map((seq: any, idx: number) => {
-                                                            const isChecked = selectedSequences.includes(seq.name);
-                                                            return (
-                                                                <label
-                                                                    key={idx}
-                                                                    style={{
-                                                                        display: 'inline-flex',
-                                                                        alignItems: 'center',
-                                                                        gap: 8,
-                                                                        padding: '6px 12px',
-                                                                        borderRadius: 8,
-                                                                        cursor: 'pointer',
-                                                                        background: isChecked ? 'rgba(30, 79, 216, 0.08)' : '#ffffff',
-                                                                        border: `1px solid ${isChecked ? 'var(--color-primary)' : 'var(--color-border)'}`,
-                                                                        color: isChecked ? 'var(--color-primary)' : 'var(--color-text-primary)',
-                                                                        fontSize: 13,
-                                                                        fontWeight: isChecked ? 600 : 500,
-                                                                        userSelect: 'none',
-                                                                        transition: 'all 0.15s'
-                                                                    }}
-                                                                >
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={isChecked}
-                                                                        onChange={(e) => {
-                                                                            if (e.target.checked) setSelectedSequences(prev => [...prev, seq.name]);
-                                                                            else setSelectedSequences(prev => prev.filter(s => s !== seq.name));
-                                                                        }}
-                                                                        style={{ width: 16, height: 16, cursor: 'pointer', accentColor: 'var(--color-primary)' }}
-                                                                    />
-                                                                    {seq.name}{getSowNameForSequence(seq.name) ? ` (${getSowNameForSequence(seq.name)})` : ''}
-                                                                </label>
-                                                            );
-                                                        })}
-                                                    </div>
+                                                    <SequenceSelectorBox
+                                                        sequences={sequencesToDisplay.map((seq: any) => ({
+                                                            name: seq.name,
+                                                            label: `${seq.name}${getSowNameForSequence(seq.name) ? ` (${getSowNameForSequence(seq.name)})` : ''}`,
+                                                        }))}
+                                                        selectedSequences={selectedSequences}
+                                                        onChange={setSelectedSequences}
+                                                    />
                                                 </div>
                                             )}
+
+                                            {/* Sent Date */}
+                                            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                                                <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                                                    Sent Date <span style={{ color: '#dc2626' }}>*</span>
+                                                </div>
+                                                <div style={{ width: 185 }}>
+                                                    <DateInput
+                                                        value={sentDate}
+                                                        onChange={(val) => setSentDate(val)}
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -1097,10 +1139,39 @@ export default function AdminCdrfi() {
                                                                             const draftText = responseEdits[key] !== undefined ? responseEdits[key] : defaultResponse;
                                                                             const draftRemarks = remarksEdits[key] ?? rfi.remarks ?? '';
                                                                             const draftClientRfi = clientRfiEdits[key] ?? rfi.clientRfiNumber ?? '';
+                                                                            const defaultReceivedDate = rfi.closedOn ? new Date(rfi.closedOn).toISOString().split('T')[0] : '';
+                                                                            const draftReceivedDate = receivedDateEdits[key] !== undefined ? receivedDateEdits[key] : defaultReceivedDate;
+                                                                            const isEditingQ = editingQuestionKey === key;
+                                                                            const draftQText = questionEditDrafts[key] !== undefined ? questionEditDrafts[key] : (rfi.description || '');
                                                                             const isSaving = savingResponse[key] || false;
                                                                             const justSaved = savedResponse[key] || false;
                                                                             return (
-                                                                                <div key={i} style={{ position: 'relative', background: 'white', border: '1px solid #e2e8f0', borderRadius: 10, padding: '16px 36px 16px 16px', display: 'grid', gridTemplateColumns: '70px 1.2fr 130px 1fr 1fr 80px', gap: 14, alignItems: 'start' }}>
+                                                                                <div
+                                                                                    key={rfi._id || i}
+                                                                                    draggable
+                                                                                    onDragStart={() => setDragQuestion({ extractionId: ext._id, index: i })}
+                                                                                    onDragOver={(e) => { e.preventDefault(); setDragOverIndex(i); }}
+                                                                                    onDrop={() => {
+                                                                                        if (dragQuestion && dragQuestion.extractionId === ext._id) {
+                                                                                            handleReorderQuestions(ext._id, dragQuestion.index, i);
+                                                                                        }
+                                                                                        setDragQuestion(null);
+                                                                                        setDragOverIndex(null);
+                                                                                    }}
+                                                                                    onDragEnd={() => { setDragQuestion(null); setDragOverIndex(null); }}
+                                                                                    style={{
+                                                                                        position: 'relative',
+                                                                                        background: 'white',
+                                                                                        border: dragOverIndex === i ? '2px dashed #2563eb' : '1px solid #e2e8f0',
+                                                                                        borderRadius: 10,
+                                                                                        padding: '16px 36px 16px 16px',
+                                                                                        display: 'grid',
+                                                                                        gridTemplateColumns: '22px 70px 1.2fr 120px 1fr 1fr 145px 80px',
+                                                                                        gap: 12,
+                                                                                        alignItems: 'start',
+                                                                                        cursor: 'grab'
+                                                                                    }}
+                                                                                >
                                                                                     <button
                                                                                         type="button"
                                                                                         title="Delete question"
@@ -1141,6 +1212,7 @@ export default function AdminCdrfi() {
                                                                                     >
                                                                                         ✕
                                                                                     </button>
+                                                                                    <span title="Drag to reorder" style={{ color: '#94a3b8', fontSize: 16, lineHeight: 1, paddingTop: 4, userSelect: 'none' }}>⋮⋮</span>
                                                                                     <a
                                                                                         href={getCdrfiViewPdfUrl(String(selectedProject._id || selectedProject.id), ext._id)}
                                                                                         target="_blank"
@@ -1154,8 +1226,37 @@ export default function AdminCdrfi() {
                                                                                         {rfi.rfiNumber}
                                                                                     </a>
                                                                                     <div>
-                                                                                        <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Description</div>
-                                                                                        <div style={{ fontSize: 12, color: '#1e293b', lineHeight: 1.5 }}>{rfi.description}</div>
+                                                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                                                                            <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Description</div>
+                                                                                            {!isEditingQ && (
+                                                                                                <button
+                                                                                                    type="button"
+                                                                                                    onClick={() => {
+                                                                                                        setEditingQuestionKey(key);
+                                                                                                        setQuestionEditDrafts(prev => ({ ...prev, [key]: rfi.description || '' }));
+                                                                                                    }}
+                                                                                                    style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                                                                                                >
+                                                                                                    Edit
+                                                                                                </button>
+                                                                                            )}
+                                                                                        </div>
+                                                                                        {isEditingQ ? (
+                                                                                            <div>
+                                                                                                <textarea
+                                                                                                    value={draftQText}
+                                                                                                    onChange={(e) => setQuestionEditDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                                                                                                    rows={3}
+                                                                                                    style={{ width: '100%', fontSize: 12, padding: '6px 8px', borderRadius: 6, border: '1px solid #93c5fd' }}
+                                                                                                />
+                                                                                                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                                                                                                    <button type="button" onClick={() => handleSaveQuestionEdit(ext._id, i, draftQText)} style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, padding: '3px 9px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Save</button>
+                                                                                                    <button type="button" onClick={() => setEditingQuestionKey(null)} style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: 4, padding: '3px 9px', fontSize: 11, cursor: 'pointer' }}>Cancel</button>
+                                                                                                </div>
+                                                                                            </div>
+                                                                                        ) : (
+                                                                                            <div style={{ fontSize: 12, color: '#1e293b', lineHeight: 1.5 }}>{rfi.description}</div>
+                                                                                        )}
                                                                                     </div>
                                                                                     <div>
                                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Client CDRFI #</div>
@@ -1165,7 +1266,7 @@ export default function AdminCdrfi() {
                                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Response</div>
                                                                                         <textarea value={draftText} onChange={(e) => setResponseEdits(prev => ({ ...prev, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
                                                                                         <div style={{ marginTop: 8, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                                                                                            <button onClick={() => handleSaveResponse(ext._id, i, draftText, draftRemarks, draftClientRfi)} style={{ background: justSaved ? '#22c55e' : '#2563eb', color: 'white', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>{isSaving ? '...' : justSaved ? 'OK' : 'Save'}</button>
+                                                                                            <button onClick={() => handleSaveResponse(ext._id, i, draftText, draftRemarks, draftClientRfi, draftReceivedDate)} style={{ background: justSaved ? '#22c55e' : '#2563eb', color: 'white', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>{isSaving ? '...' : justSaved ? 'OK' : 'Save'}</button>
                                                                                             <button onClick={() => document.getElementById(`att-${key}`)?.click()} style={{ background: '#f3f4f6', border: '1px solid #d1d5db', padding: '4px 8px', borderRadius: 4, fontSize: 11 }}><IconClip /></button>
                                                                                             <input type="file" id={`att-${key}`} style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAttachmentUpload(ext._id, i, f); }} />
                                                                                             {rfi.responseAttachmentUrl && (
@@ -1181,6 +1282,16 @@ export default function AdminCdrfi() {
                                                                                     <div>
                                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Remarks</div>
                                                                                         <textarea value={draftRemarks} onChange={(e) => setRemarksEdits(prev => ({ ...prev, [key]: e.target.value }))} rows={3} style={{ width: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Received Date</div>
+                                                                                        <DateInput
+                                                                                            value={draftReceivedDate}
+                                                                                            onChange={(val) => {
+                                                                                                setReceivedDateEdits(prev => ({ ...prev, [key]: val }));
+                                                                                                handleSaveResponse(ext._id, i, draftText, draftRemarks, draftClientRfi, val);
+                                                                                            }}
+                                                                                        />
                                                                                     </div>
                                                                                     <div>
                                                                                         <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Status</div>

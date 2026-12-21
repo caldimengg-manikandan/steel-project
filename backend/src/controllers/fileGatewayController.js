@@ -87,40 +87,42 @@ exports.browse = async (req, res) => {
             
             const dbEntriesMap = {};
             entries.forEach(e => { dbEntriesMap[e.name] = e; });
-            
-            const mergeDocs = (docs) => {
-                docs.forEach(d => {
-                    if (!d.storageGatewayPath) return;
-                    const cleanStoragePath = d.storageGatewayPath.replace(/\\/g, '/');
-                    if (!cleanStoragePath.toLowerCase().startsWith(cleanReqPath.toLowerCase() + '/')) return;
-                    
-                    const relPath = cleanStoragePath.slice(cleanReqPath.length + 1);
-                    if (!relPath) return;
-                    
-                    const parts = relPath.split('/').filter(Boolean);
-                    if (parts.length === 0) return;
-                    const name = parts[0];
-                    const isFile = parts.length === 1;
 
-                    if (!dbEntriesMap[name]) {
-                        dbEntriesMap[name] = {
-                            name: name,
-                            type: isFile ? 'file' : 'directory',
-                            size: isFile ? (d.fileSize || 0) : null,
-                            modified: (d.createdAt || new Date()).toISOString(),
-                            uploadedBy: d.uploadedBy
-                        };
-                    }
-                });
-            };
-            
-            mergeDocs(drawingDocs);
-            mergeDocs(rfiDocs);
-            mergeDocs(cdrfiDocs);
+            if (agentBrowseFailed) {
+                const mergeDocs = (docs) => {
+                    docs.forEach(d => {
+                        if (!d.storageGatewayPath) return;
+                        const cleanStoragePath = d.storageGatewayPath.replace(/\\/g, '/');
+                        if (!cleanStoragePath.toLowerCase().startsWith(cleanReqPath.toLowerCase() + '/')) return;
+                        
+                        const relPath = cleanStoragePath.slice(cleanReqPath.length + 1);
+                        if (!relPath) return;
+                        
+                        const parts = relPath.split('/').filter(Boolean);
+                        if (parts.length === 0) return;
+                        const name = parts[0];
+                        const isFile = parts.length === 1;
 
-            // Also merge files stored in GridFS (e.g. non-drawing files, binders, gather sheets, Excel logs, or fallback uploads)
+                        if (!dbEntriesMap[name]) {
+                            dbEntriesMap[name] = {
+                                name: name,
+                                type: isFile ? 'file' : 'directory',
+                                size: isFile ? (d.fileSize || 0) : null,
+                                modified: (d.createdAt || new Date()).toISOString(),
+                                uploadedBy: d.uploadedBy
+                            };
+                        }
+                    });
+                };
+                
+                mergeDocs(drawingDocs);
+                mergeDocs(rfiDocs);
+                mergeDocs(cdrfiDocs);
+            }
+
+            // Also merge files stored in GridFS (only when Storage Agent is unreachable)
             try {
-                if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+                if (agentBrowseFailed && mongoose.connection.readyState === 1 && mongoose.connection.db) {
                     const gridfsDirRegex = new RegExp('^' + cleanReqPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(/|$)', 'i');
                     const gridfsFiles = await mongoose.connection.db
                         .collection('uploads.files')
@@ -161,12 +163,9 @@ exports.browse = async (req, res) => {
                 console.warn('[FileGateway] GridFS browse merge error:', gfsBrowseErr.message);
             }
 
-            // Project-scoped RFI folder & file fallback + legacy relative storageGatewayPath recovery:
-            // When browsing inside a project (e.g. "Projects/2121 VIRGINIA AVENUE"),
-            // guarantee the 'RFIs' folder is shown alongside other sheet folders,
-            // and when inside "Projects/2121 VIRGINIA AVENUE/RFIs", show all project RFIs.
+            // Project-scoped RFI folder & file fallback + legacy relative storageGatewayPath recovery (only when Storage Agent is unreachable):
             const pathSegments = cleanReqPath.split('/').filter(Boolean);
-            if (pathSegments.length >= 2 && pathSegments[0].toLowerCase() === 'projects') {
+            if (agentBrowseFailed && pathSegments.length >= 2 && pathSegments[0].toLowerCase() === 'projects') {
                 const projFolderName = pathSegments[1];
                 const projPattern = '^' + projFolderName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[_ ]/g, '[_ ]') + '$';
                 const matchingProjects = await Project.find({ name: { $regex: new RegExp(projPattern, 'i') } }).select('_id name').lean();

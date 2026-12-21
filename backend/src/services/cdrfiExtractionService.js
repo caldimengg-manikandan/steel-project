@@ -130,7 +130,10 @@ exports.runCdrfiExtraction = async (extractionId, fileRef) => {
         const result = JSON.parse(match[0]);
         if (!result.success) throw new Error(result.error);
 
-        const extractedRfis = result.rfis || [];
+        const extractedRfis = (result.rfis || []).map((item) => ({
+            ...item,
+            ...(doc.sentOn ? { sentOn: doc.sentOn } : {}),
+        }));
 
         doc.rfis = extractedRfis;
         doc.status = 'completed';

@@ -90,6 +90,13 @@ exports.uploadCdrfiDrawing = async (req, res) => {
             }
         }
 
+        const rawSentDate = req.body?.sentDate || req.body?.sentOn;
+        let parsedSentOn = null;
+        if (rawSentDate) {
+            const d = new Date(rawSentDate);
+            if (!isNaN(d.getTime())) parsedSentOn = d;
+        }
+
         const doc = await CdrfiExtraction.create({
             projectId,
             createdByAdminId: adminId,
@@ -103,6 +110,7 @@ exports.uploadCdrfiDrawing = async (req, res) => {
             gridFsFileId: gridFsFileId,
             status: 'queued',
             sequences: sequences || [],
+            sentOn: parsedSentOn,
         });
         createdExtractions.push(doc);
 
@@ -242,7 +250,7 @@ exports.updateCdrfiResponse = async (req, res) => {
             return res.status(404).json({ error: `CDRFI item at index ${idx} not found.` });
         }
 
-        const { response, remarks, clientRfiNumber, status: reqStatus } = req.body;
+        const { response, remarks, clientRfiNumber, status: reqStatus, receivedDate: reqReceivedDate, closedOn: reqClosedOn } = req.body;
         const reqResponse = response !== undefined ? response : extraction.rfis[idx].response;
         const reqRemarks = remarks !== undefined ? remarks : extraction.rfis[idx].remarks;
         const reqClientRfiNumber = clientRfiNumber !== undefined ? clientRfiNumber : extraction.rfis[idx].clientRfiNumber;
@@ -271,7 +279,16 @@ exports.updateCdrfiResponse = async (req, res) => {
         extraction.rfis[idx].clientRfiNumber = reqClientRfiNumber || '';
         extraction.rfis[idx].status = newStatus;
 
-        if (newStatus === 'CLOSED' && oldStatus !== 'CLOSED') {
+        const hasProvidedDate = reqReceivedDate !== undefined || reqClosedOn !== undefined;
+        const rawProvidedDate = reqReceivedDate !== undefined ? reqReceivedDate : reqClosedOn;
+        if (hasProvidedDate) {
+            if (rawProvidedDate) {
+                const parsed = new Date(rawProvidedDate);
+                extraction.rfis[idx].closedOn = isNaN(parsed.getTime()) ? new Date() : parsed;
+            } else {
+                extraction.rfis[idx].closedOn = undefined;
+            }
+        } else if (newStatus === 'CLOSED' && oldStatus !== 'CLOSED') {
             extraction.rfis[idx].closedOn = new Date();
         } else if (newStatus === 'OPEN') {
             extraction.rfis[idx].closedOn = undefined;
@@ -325,6 +342,72 @@ exports.updateCdrfiStatus = async (req, res) => {
     } catch (err) {
         console.error('[CdrfiController] updateCdrfiStatus error:', err);
         res.status(500).json({ error: 'Failed to update status.' });
+    }
+};
+
+// Edit question description for a single CDRFI item
+exports.editCdrfiQuestion = async (req, res) => {
+    const { projectId, id, rfiIndex } = req.params;
+    const { description } = req.body;
+
+    const idx = parseInt(rfiIndex, 10);
+    if (isNaN(idx) || idx < 0) {
+        return res.status(400).json({ error: 'Invalid rfiIndex.' });
+    }
+    if (typeof description !== 'string') {
+        return res.status(400).json({ error: 'description must be a string.' });
+    }
+
+    try {
+        const extraction = await CdrfiExtraction.findOne({ _id: id, projectId });
+        if (!extraction) return res.status(404).json({ error: 'CDRFI extraction not found.' });
+        if (!extraction.rfis[idx]) return res.status(404).json({ error: `CDRFI item at index ${idx} not found.` });
+
+        extraction.rfis[idx].description = description;
+        await extraction.save();
+
+        await logActivity(getActorFromReq(req), 'CDRFI', `Edited question for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        res.json({ message: 'Question updated.', rfi: extraction.rfis[idx] });
+    } catch (err) {
+        console.error('[CdrfiController] editCdrfiQuestion error:', err);
+        res.status(500).json({ error: 'Failed to update question.' });
+    }
+};
+
+// Reorder CDRFI questions within an extraction
+exports.reorderCdrfiQuestions = async (req, res) => {
+    const { projectId, id } = req.params;
+    const { orderedIds } = req.body;
+
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return res.status(400).json({ error: 'orderedIds array is required.' });
+    }
+
+    try {
+        const extraction = await CdrfiExtraction.findOne({ _id: id, projectId });
+        if (!extraction) return res.status(404).json({ error: 'CDRFI extraction not found.' });
+
+        const byId = new Map(extraction.rfis.map((item) => [String(item._id), item]));
+        const reordered = [];
+        for (const qid of orderedIds) {
+            const match = byId.get(String(qid));
+            if (match) {
+                reordered.push(match);
+                byId.delete(String(qid));
+            }
+        }
+        for (const leftover of byId.values()) {
+            reordered.push(leftover);
+        }
+
+        extraction.rfis = reordered;
+        await extraction.save();
+
+        await logActivity(getActorFromReq(req), 'CDRFI', `Reordered CDRFI questions for "${extraction.originalFileName}"`);
+        res.json({ message: 'CDRFI questions reordered.', rfis: extraction.rfis });
+    } catch (err) {
+        console.error('[CdrfiController] reorderCdrfiQuestions error:', err);
+        res.status(500).json({ error: 'Failed to reorder CDRFI questions.' });
     }
 };
 
@@ -447,7 +530,8 @@ exports.uploadCdrfiResponseAttachment = async (req, res) => {
                 const project = await Project.findById(projectId).lean();
                 const safeProjectName = (project?.name || 'Project').replace(/[<>:"/\\|?*]/g, '_');
                 const targetDir = `Projects/${safeProjectName}/CDRFI_Attachments`;
-                await storageGateway.uploadFile(req.file.path, targetDir, req.file.filename);
+                const attBuffer = fs.readFileSync(req.file.path);
+                await storageGateway.uploadFile(targetDir, req.file.filename, attBuffer);
                 storageGatewayPath = `${targetDir}/${req.file.filename}`;
             }
         } catch (sgErr) {

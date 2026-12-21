@@ -10,10 +10,11 @@ const getAuthHeaders = (): Record<string, string> => {
     return token ? { 'Authorization': `Bearer ${token}` } : {};
 };
 
-export const uploadCdrfiDrawing = async (projectId: string, files: File[], localSavePath?: string, sequences?: string[]) => {
+export const uploadCdrfiDrawing = async (projectId: string, files: File[], localSavePath?: string, sequences?: string[], sentDate?: string) => {
     const formData = new FormData();
     files.forEach(f => formData.append('files', f));
     if (localSavePath) formData.append('localSavePath', localSavePath);
+    if (sentDate) formData.append('sentDate', sentDate);
     if (sequences && sequences.length > 0) {
         sequences.forEach(s => formData.append('sequences', s));
     }
@@ -84,13 +85,14 @@ export const updateCdrfiResponse = async (
     rfiIndex: number,
     response: string,
     remarks: string,
-    clientRfiNumber?: string
+    clientRfiNumber?: string,
+    receivedDate?: string
 ) => {
     const res = await fetch(`${BASE}/cdrfis/${String(projectId)}/${String(extractionId)}/response/${rfiIndex}`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ response, remarks, clientRfiNumber }),
+        body: JSON.stringify({ response, remarks, clientRfiNumber, receivedDate }),
     });
     if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -176,6 +178,43 @@ export const deleteCdrfiResponseAttachment = async (
     return res.json();
 };
 
+
+export const editCdrfiQuestion = async (
+    projectId: string,
+    extractionId: string,
+    rfiIndex: number,
+    description: string
+) => {
+    const res = await fetch(`${BASE}/cdrfis/${String(projectId)}/${String(extractionId)}/question/${rfiIndex}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ description }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to update question');
+    }
+    return res.json();
+};
+
+export const reorderCdrfiQuestions = async (
+    projectId: string,
+    extractionId: string,
+    orderedIds: string[]
+) => {
+    const res = await fetch(`${BASE}/cdrfis/${String(projectId)}/${String(extractionId)}/reorder`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ orderedIds }),
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to reorder questions');
+    }
+    return res.json();
+};
 
 export const deleteCdrfiQuestion = async (
     projectId: string,

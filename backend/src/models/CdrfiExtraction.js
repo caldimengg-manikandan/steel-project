@@ -6,6 +6,8 @@ const cdrfiItemSchema = new mongoose.Schema({
     description: String,
     response: { type: String, default: '' },
     status: { type: String, default: 'OPEN' }, // OPEN | CLOSED
+    priority: { type: String, default: '' },
+    seqArea: { type: String, default: '' },
     remarks: { type: String, default: '' },
     skNumber: { type: String, default: '' },
     sentOn: { type: Date, default: Date.now },
@@ -59,6 +61,7 @@ const cdrfiExtractionSchema = new mongoose.Schema(
         oneDriveFileId: { type: String, index: true },
         oneDriveUrl: { type: String, default: '' },
         storageGatewayPath: { type: String, default: '' },
+        sentOn: { type: Date, default: null },
         errorDetails: {
             type: String,
         },

@@ -109,6 +109,7 @@ async function getAdminStats(req, res) {
         activeUsers,
         totalDrawings,
         recentProjects,
+        allProjects: combinedAll,
         recentUsers: users.slice(0, 5),
         totalSequences,
         completedSequences,

@@ -14,6 +14,8 @@ const {
     deleteCdrfiExtraction,
     updateCdrfiResponse,
     updateCdrfiStatus,
+    editCdrfiQuestion,
+    reorderCdrfiQuestions,
     uploadCdrfiResponseAttachment,
     deleteCdrfiResponseAttachment,
     deleteCdrfiQuestion,
@@ -85,6 +87,10 @@ router.post('/:id/response/:rfiIndex/attachment', requirePermission('editor'), u
 
 // Delete attachment from a CDRFI response (editor + admin)
 router.delete('/:id/response/:rfiIndex/attachment', requirePermission('editor'), deleteCdrfiResponseAttachment);
+
+// Edit question description / reorder questions (editor + admin)
+router.patch('/:id/question/:rfiIndex', requirePermission('editor'), editCdrfiQuestion);
+router.patch('/:id/reorder', requirePermission('editor'), reorderCdrfiQuestions);
 
 // Delete single question from a CDRFI extraction (editor + admin)
 router.delete('/:id/question/:rfiIndex', requirePermission('editor'), deleteCdrfiQuestion);

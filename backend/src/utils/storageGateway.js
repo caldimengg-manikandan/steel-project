@@ -212,20 +212,7 @@ async function listDirectory(relativePath = '') {
                 throw error;
             }
             const data = await response.json();
-            const remoteEntries = data.entries || [];
-            const localEntries = await listLocalDirectory(relativePath);
-            if (localEntries.length === 0) return remoteEntries;
-
-            const merged = new Map();
-            for (const entry of remoteEntries) {
-                merged.set(entry.name, entry);
-            }
-            for (const entry of localEntries) {
-                if (!merged.has(entry.name)) {
-                    merged.set(entry.name, entry);
-                }
-            }
-            return Array.from(merged.values());
+            return data.entries || [];
         } catch (err) {
             if (isAgentUnavailableError(err)) {
                 console.warn(`[StorageGateway] Remote browse error (${err.message}), falling back to local disk for "${relativePath}"`);
