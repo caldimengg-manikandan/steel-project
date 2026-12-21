@@ -6,8 +6,6 @@ import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../utils/dateUtils';
 import type { Client } from '../../types';
-import DelayedTasksCard from '../../components/DelayedTasksCard';
-import { getProjectDelayedTasks } from '../../utils/delayedTasks';
 
 function StatusBadge({ status, rawStatus }: { status: string, rawStatus?: string }) {
     const map: Record<string, string> = {
@@ -88,10 +86,6 @@ export default function AdminDashboard() {
         navigate(`/admin/projects/${projectId}`);
     };
 
-    const delayedTasks = (stats?.allProjects || stats?.recentProjects || []).flatMap((p: any) =>
-        getProjectDelayedTasks(p)
-    );
-
     return (
         <div>
             <div className="page-header">
@@ -130,26 +124,10 @@ export default function AdminDashboard() {
                         <div className="stat-card-meta">Projects currently in progress</div>
                     </div>
                 )}
-
-                {settings.moduleProjects && (
-                    <div className="stat-card" style={{ borderTop: '3px solid #dc2626' }}>
-                        <div className="stat-card-label">Delayed Tasks</div>
-                        <div className="stat-card-value" style={{ color: '#dc2626' }}>
-                            {delayedTasks.length}
-                        </div>
-                        <div className="stat-card-meta">Overdue without uploads</div>
-                    </div>
-                )}
             </div>
 
             {/* ── Content grid ── */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
-                {settings.moduleProjects && (
-                    <DelayedTasksCard
-                        tasks={delayedTasks}
-                        isAdminView
-                    />
-                )}
                 {/* My Projects Table */}
                 {settings.moduleProjects && (
                     <div className="card">
@@ -200,12 +178,7 @@ export default function AdminDashboard() {
                                     ) : (
                                         (stats.recentProjects || [])
                                             .filter((p: any) => clientFilter === 'ALL' || p.clientName === clientFilter)
-                                            .map((p: any) => {
-                                                const delayedTasks = (stats?.allProjects || stats?.recentProjects || []).flatMap((p: any) =>
-        getProjectDelayedTasks(p)
-    );
-
-    return (
+                                            .map((p: any) => (
                                                     <tr key={p._id || p.id}>
                                                         <td style={{ color: 'var(--color-text-secondary)' }}>{p.clientName}</td>
                                                         <td 
@@ -242,11 +215,7 @@ export default function AdminDashboard() {
                                                                 const total = s.length;
                                                                 const done = s.filter((seq: any) => seq.status === 'Completed').length;
                                                                 const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-                                                                const delayedTasks = (stats?.allProjects || stats?.recentProjects || []).flatMap((p: any) =>
-        getProjectDelayedTasks(p)
-    );
-
-    return (
+                                                                return (
                                                                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                                                         <div style={{ width: 40, height: 4, background: '#e2e8f0', borderRadius: 2, overflow: 'hidden' }}>
                                                                             <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-violet)' }} />
@@ -264,8 +233,7 @@ export default function AdminDashboard() {
                                                             })}
                                                         </td>
                                                     </tr>
-                                                );
-                                            })
+                                            ))
                                     )}
                                 </tbody>
                             </table>

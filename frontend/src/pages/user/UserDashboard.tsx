@@ -4,8 +4,6 @@ import { userListProjects } from '../../services/projectApi';
 import { formatDate } from '../../utils/dateUtils';
 import type { Project, ProjectPermission } from '../../types';
 import { useNavigate } from 'react-router-dom';
-import DelayedTasksCard from '../../components/DelayedTasksCard';
-import { getProjectDelayedTasks } from '../../utils/delayedTasks';
 
 
 export default function UserDashboard() {
@@ -81,14 +79,6 @@ export default function UserDashboard() {
                         <div className="stat-card-meta">Across your projects</div>
                     </div>
 
-                    <div className="stat-card" style={{ borderTop: '3px solid #dc2626' }}>
-                        <div className="stat-card-label">Delayed Tasks</div>
-                        <div className="stat-card-value" style={{ color: '#dc2626' }}>
-                            {projects.flatMap((p: any) => getProjectDelayedTasks(p)).length}
-                        </div>
-                        <div className="stat-card-meta">Overdue without uploads</div>
-                    </div>
-
                     <div className="stat-card accent-slate">
                         <div className="stat-card-label">System Role</div>
                         <div className="stat-card-value" style={{ fontSize: 24, textTransform: 'capitalize' }}>
@@ -102,7 +92,6 @@ export default function UserDashboard() {
             {/* Full-width layout for My Projects */}
             {!loading && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
-                    <DelayedTasksCard tasks={projects.flatMap((p: any) => getProjectDelayedTasks(p))} />
                     {/* My Projects table */}
                     <div className="card">
                         <div className="card-header">

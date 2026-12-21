@@ -18,7 +18,6 @@ import RfiExtractionPanel from '../../components/RfiPanel';
 import FileBrowserPanel from '../../components/FileBrowserPanel';
 import HistoricalTransmittalModal from '../../components/HistoricalTransmittalModal';
 import DateInput from '../../components/DateInput';
-import { evaluateRowDelay } from '../../utils/delayedTasks';
 
 /**
  * Re-balances % of Total Work among SOW items.
@@ -1725,13 +1724,6 @@ export default function ProjectView() {
                                                     }
                                                 }
 
-                                                const delayInfo = evaluateRowDelay(
-                                                    seq,
-                                                    projectExtractions,
-                                                    [sowLabel !== '—' ? sowLabel : '', seqLabel !== '—' ? seqLabel : '']
-                                                );
-                                                const isDelayedTask = delayInfo.isDelayed;
-
                                                 const handleUpdateSequence = async (updates: Partial<typeof seq>) => {
                                                     if (!id || !project) return;
                                                     if (!canEditSequences) {
@@ -1835,24 +1827,7 @@ export default function ProjectView() {
                                                                         ⏸ On Hold
                                                                     </span>
                                                                 )}
-                                                                {isDelayedTask && (
-                                                                    <span
-                                                                        title={delayInfo.reasonText}
-                                                                        style={{
-                                                                            fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
-                                                                            background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5',
-                                                                            textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0
-                                                                        }}
-                                                                    >
-                                                                        Delayed
-                                                                    </span>
-                                                                )}
                                                             </div>
-                                                            {isDelayedTask && (
-                                                                <div style={{ fontSize: 11, color: '#b91c1c', marginTop: 3, paddingLeft: 18 }}>
-                                                                    {delayInfo.reasonText}
-                                                                </div>
-                                                            )}
                                                         </td>
                                                         <td style={{ padding: '10px 12px', fontWeight: 600, fontSize: 13, color: seqLabel === '—' ? 'var(--color-text-muted)' : 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
                                                             {seqLabel}

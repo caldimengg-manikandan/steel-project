@@ -11,8 +11,6 @@ import { adminGetReportsData } from '../../services/adminUserApi';
 import { adminListClients } from '../../services/adminClientApi';
 import { formatDate } from '../../utils/dateUtils';
 import type { Client } from '../../types';
-import DelayedTasksCard from '../../components/DelayedTasksCard';
-import { getProjectDelayedTasks } from '../../utils/delayedTasks';
 
 // ─── Simple Sub-components ───
 
@@ -88,12 +86,9 @@ export default function AdminReports() {
     const filteredProjects = !selectedClient ? projects : projects.filter((p: any) => p.clientName === selectedClient);
     const filteredProgress = !selectedClient ? projectProgress : projectProgress.filter((p: any) => p.clientName === selectedClient);
 
-    const delayedTasks = filteredProjects.flatMap((p: any) => getProjectDelayedTasks(p));
-
     const OVERVIEW_STATS = [
         { label: 'Total Projects', value: filteredProjects.length, icon: <IconFolder /> },
         { label: 'Active RFIs', value: filteredProjects.reduce((acc: number, p: any) => acc + (p.openRfiCount || 0), 0), icon: <IconChart /> },
-        { label: 'Delayed Tasks', value: delayedTasks.length, icon: <IconTrendingUp /> },
     ];
 
     const uniqueClients = Array.from(new Set((projects || []).map((p: any) => p.clientName).filter(Boolean))).sort() as string[];
@@ -135,15 +130,9 @@ export default function AdminReports() {
                 </div>
             </div>
 
-            <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+            <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginBottom: '24px' }}>
                 {OVERVIEW_STATS.map((stat, i) => <StatCard key={i} {...stat} />)}
             </div>
-
-            {delayedTasks.length > 0 && (
-                <div style={{ marginBottom: '24px' }}>
-                    <DelayedTasksCard tasks={delayedTasks} isAdminView />
-                </div>
-            )}
 
             <ChartCard title={selectedClient ? `${selectedClient} - Progress` : "Project Progress"}>
                 <ResponsiveContainer width="100%" height={300}>
