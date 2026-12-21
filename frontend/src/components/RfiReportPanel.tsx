@@ -82,6 +82,22 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
         loadAndInitialize();
     }, [projectId]);
 
+    // Auto-sync with RFI / CDRFI modules when window regains focus or periodically in view mode
+    useEffect(() => {
+        if (editMode) return;
+        const onFocus = () => {
+            fetchLiveAutoData(currentReportId || 'new');
+        };
+        window.addEventListener('focus', onFocus);
+        const timer = setInterval(() => {
+            fetchLiveAutoData(currentReportId || 'new');
+        }, 30000);
+        return () => {
+            window.removeEventListener('focus', onFocus);
+            clearInterval(timer);
+        };
+    }, [projectId, currentReportId, editMode]);
+
     const loadAndInitialize = async () => {
         try {
             setLoading(true);
@@ -120,103 +136,67 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
     const fetchLiveAutoData = async (reportId: string) => {
         try {
             const res = await fetchRfiReportDraft(projectId, reportId === 'new' ? 'dummy' : reportId);
-            // if (res.autoFetch) setAutoFetchData(res.autoFetch);
-            
+            const formatIsoDate = (d?: string) => {
+                if (!d) return '';
+                if (d.includes('T')) return d.split('T')[0];
+                try {
+                    const parsed = new Date(d);
+                    if (!isNaN(parsed.getTime())) return parsed.toISOString().split('T')[0];
+                } catch {}
+                return d;
+            };
+
+            const mapRfi = (r: any) => ({
+                isCustomRow: Boolean(r.isCustomRow),
+                extractionId: r.extractionId || '',
+                itemId: r.itemId || (r._id ? String(r._id) : ''),
+                caldimSk: r.caldimSk || r.skNumber || r.rfiNumber || '',
+                rfiNumber: r.caldimSk || r.skNumber || r.rfiNumber || '',
+                clientRfiNumber: r.clientRfiNumber || '',
+                status: (r.status || 'OPEN').toUpperCase(),
+                priority: r.priority || '',
+                sentDate: formatIsoDate(r.sentDate || r.sentOn),
+                seqArea: r.seqArea || '',
+                description: r.question || r.description || '',
+                response: r.response || '',
+                receivedDate: formatIsoDate(r.receivedDate || r.closedOn),
+                remarks: r.remarks || ''
+            });
+
+            const mapCdrfi = (c: any) => ({
+                isCustomRow: Boolean(c.isCustomRow),
+                extractionId: c.extractionId || '',
+                itemId: c.itemId || (c._id ? String(c._id) : ''),
+                caldimCdrfiNo: c.caldimCdrfiNo || c.skNumber || c.rfiNumber || c.id || '',
+                clientCdrfiNo: c.clientCdrfiNo || c.clientRfiNumber || '',
+                status: (c.status || 'OPEN').toUpperCase(),
+                priority: c.priority || '',
+                sentDate: formatIsoDate(c.sentDate || c.sentOn),
+                seqArea: c.seqArea || '',
+                description: c.description || '',
+                response: c.response || '',
+                receivedDate: formatIsoDate(c.receivedDate || c.closedOn),
+                remarks: c.remarks || ''
+            });
+
+            const liveRfis = (res.autoFetch?.rfis || []).map(mapRfi);
+            const liveCdrfis = (res.autoFetch?.cdrfis || []).map(mapCdrfi);
+
             if (reportId !== 'new' && res.report) {
                 setReportDate(res.report.reportDate);
-                
-                const formatIsoDate = (d?: string) => {
-                    if (!d) return '';
-                    if (d.includes('T')) return d.split('T')[0];
-                    try {
-                        const parsed = new Date(d);
-                        if (!isNaN(parsed.getTime())) return parsed.toISOString().split('T')[0];
-                    } catch {}
-                    return d;
-                };
 
-                const mapRfi = (r: any) => ({
-                    isCustomRow: false,
-                    caldimSk: r.caldimSk || r.skNumber || r.rfiNumber || '',
-                    rfiNumber: r.caldimSk || r.skNumber || r.rfiNumber || '',
-                    clientRfiNumber: r.clientRfiNumber || '',
-                    status: (r.status || 'OPEN').toUpperCase(),
-                    priority: r.priority || '',
-                    sentDate: formatIsoDate(r.sentDate || r.sentOn),
-                    seqArea: r.seqArea || '',
-                    description: r.question || r.description || '',
-                    response: r.response || '',
-                    receivedDate: formatIsoDate(r.receivedDate || r.closedOn),
-                    remarks: r.remarks || ''
-                });
+                const savedRfis = (res.report.rfiData || []).map(mapRfi);
+                const customRfis = savedRfis.filter((r: any) => r.isCustomRow);
+                setRfiData(liveRfis.length > 0 ? [...liveRfis, ...customRfis] : savedRfis);
 
-                const mapCdrfi = (c: any) => ({
-                    isCustomRow: false,
-                    caldimCdrfiNo: c.caldimCdrfiNo || c.skNumber || c.rfiNumber || c.id || '',
-                    clientCdrfiNo: c.clientCdrfiNo || c.clientRfiNumber || '',
-                    status: (c.status || 'OPEN').toUpperCase(),
-                    priority: c.priority || '',
-                    sentDate: formatIsoDate(c.sentDate || c.sentOn),
-                    seqArea: c.seqArea || '',
-                    description: c.description || '',
-                    response: c.response || '',
-                    receivedDate: formatIsoDate(c.receivedDate || c.closedOn),
-                    remarks: c.remarks || ''
-                });
+                const savedCdrfis = (res.report.cdrfiData || []).map(mapCdrfi);
+                const customCdrfis = savedCdrfis.filter((c: any) => c.isCustomRow);
+                setCdrfiData(liveCdrfis.length > 0 ? [...liveCdrfis, ...customCdrfis] : savedCdrfis);
 
-                let savedRfis = (res.report.rfiData || []).map(mapRfi);
-                if (savedRfis.length === 0 && res.autoFetch && res.autoFetch.rfis && res.autoFetch.rfis.length > 0) {
-                    savedRfis = res.autoFetch.rfis.map(mapRfi);
-                }
-                setRfiData(savedRfis);
-
-                let savedCdrfis = (res.report.cdrfiData || []).map(mapCdrfi);
-                if (savedCdrfis.length === 0 && res.autoFetch && res.autoFetch.cdrfis && res.autoFetch.cdrfis.length > 0) {
-                    savedCdrfis = res.autoFetch.cdrfis.map(mapCdrfi);
-                }
-                setCdrfiData(savedCdrfis);
                 setCurrentReportId(res.report._id);
-            } else if (reportId === 'new' && res.autoFetch) {
-                const formatIsoDate = (d?: string) => {
-                    if (!d) return '';
-                    if (d.includes('T')) return d.split('T')[0];
-                    try {
-                        const parsed = new Date(d);
-                        if (!isNaN(parsed.getTime())) return parsed.toISOString().split('T')[0];
-                    } catch {}
-                    return d;
-                };
-
-                const initialRfis = (res.autoFetch.rfis || []).map((r: any) => ({
-                    isCustomRow: false,
-                    caldimSk: r.caldimSk || r.skNumber || r.rfiNumber || '',
-                    rfiNumber: r.caldimSk || r.skNumber || r.rfiNumber || '',
-                    clientRfiNumber: r.clientRfiNumber || '',
-                    status: (r.status || 'OPEN').toUpperCase(),
-                    priority: r.priority || '',
-                    sentDate: formatIsoDate(r.sentDate || r.sentOn),
-                    seqArea: r.seqArea || '',
-                    description: r.question || r.description || '',
-                    response: r.response || '',
-                    receivedDate: formatIsoDate(r.receivedDate || r.closedOn),
-                    remarks: r.remarks || ''
-                }));
-                setRfiData(initialRfis);
-
-                const initialCdrfis = (res.autoFetch.cdrfis || []).map((c: any) => ({
-                    isCustomRow: false,
-                    caldimCdrfiNo: c.caldimCdrfiNo || c.skNumber || c.rfiNumber || c.id || '',
-                    clientCdrfiNo: c.clientCdrfiNo || c.clientRfiNumber || '',
-                    status: (c.status || 'OPEN').toUpperCase(),
-                    priority: c.priority || '',
-                    sentDate: formatIsoDate(c.sentDate || c.sentOn),
-                    seqArea: c.seqArea || '',
-                    description: c.description || '',
-                    response: c.response || '',
-                    receivedDate: formatIsoDate(c.receivedDate || c.closedOn),
-                    remarks: c.remarks || ''
-                }));
-                setCdrfiData(initialCdrfis);
+            } else if (res.autoFetch) {
+                setRfiData(liveRfis);
+                setCdrfiData(liveCdrfis);
             }
         } catch (e) {
             console.error('Failed to fetch auto data', e);

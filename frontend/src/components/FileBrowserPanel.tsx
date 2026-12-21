@@ -1,4 +1,5 @@
 import { getProjectTargetSequences } from '../utils/sequenceUtils';
+import SequenceSelectorBox from './SequenceSelectorBox';
 import { getProjectById } from '../services/projectApi';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { 
@@ -262,7 +263,7 @@ export default function FileBrowserPanel({ projectId, projectName, canUpload, se
         setUploadPurpose('Fabrication');
 
         const availableSeqs = (sequences && sequences.length > 0 ? sequences : effectiveSequences);
-        setSelectedUploadSequences(availableSeqs.length > 0 ? [availableSeqs[0]] : []);
+        setSelectedUploadSequences([]);
 
         if (projectId) {
             setLoadingTransmittals(true);
@@ -1450,44 +1451,23 @@ export default function FileBrowserPanel({ projectId, projectName, canUpload, se
 
                             {/* 3. Sequence Tagging (Mandatory) */}
                             <div>
-                                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#334155', marginBottom: 8 }}>
-                                    Sequence / Scope of Work <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                                    {effectiveSequences && effectiveSequences.length > 0 ? (
-                                        effectiveSequences.map((seq) => {
-                                        const isSelected = selectedUploadSequences.includes(seq);
-                                        return (
-                                            <button
-                                                key={seq}
-                                                type="button"
-                                                onClick={() => {
-                                                    if (isSelected) {
-                                                        if (selectedUploadSequences.length > 1) {
-                                                            setSelectedUploadSequences(selectedUploadSequences.filter(s => s !== seq));
-                                                        }
-                                                    } else {
-                                                        setSelectedUploadSequences([...selectedUploadSequences, seq]);
-                                                    }
-                                                }}
-                                                style={{
-                                                    padding: '6px 14px', borderRadius: 20, fontSize: 13, fontWeight: 600,
-                                                    cursor: 'pointer', transition: 'all 0.15s ease',
-                                                    border: isSelected ? '2px solid var(--color-primary)' : '1px solid #cbd5e1',
-                                                    background: isSelected ? 'var(--color-primary)' : '#ffffff',
-                                                    color: isSelected ? '#ffffff' : '#475569'
-                                                }}
-                                            >
-                                                {isSelected ? '✓ ' : ''}{seq}
-                                            </button>
-                                        );
-                                    })
-                                    ) : (
+                                {effectiveSequences && effectiveSequences.length > 0 ? (
+                                    <SequenceSelectorBox
+                                        sequences={effectiveSequences}
+                                        selectedSequences={selectedUploadSequences}
+                                        onChange={setSelectedUploadSequences}
+                                        title="Sequence / Scope of Work *"
+                                    />
+                                ) : (
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#334155', marginBottom: 8 }}>
+                                            Sequence / Scope of Work <span style={{ color: '#ef4444' }}>*</span>
+                                        </label>
                                         <span style={{ fontSize: 13, color: '#94a3b8', fontStyle: 'italic' }}>
                                             No sequences or Scope of Work defined for this project.
                                         </span>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

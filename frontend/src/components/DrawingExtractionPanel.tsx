@@ -1,4 +1,5 @@
 import { getProjectTargetSequences } from '../utils/sequenceUtils';
+import SequenceSelectorBox from './SequenceSelectorBox';
 import { getProjectById } from '../services/projectApi';
 /**
  * ============================================================
@@ -965,27 +966,12 @@ export default function DrawingExtractionPanel({
                             </div>
 
                             {effectiveSequences && effectiveSequences.length > 0 && (
-                                <div style={{ marginBottom: 20, padding: '14px 16px', background: 'var(--color-background)', borderRadius: 10, border: '1px solid var(--color-border-light)' }}>
-                                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Target Sequences</div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-                                        {effectiveSequences.map((seq: any, idx: number) => {
-                                            const seqName = typeof seq === 'string' ? seq : (seq.name || seq);
-                                            return (
-                                                <label key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--color-text-primary)', fontWeight: 500, userSelect: 'none' }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={selectedSequences.includes(seqName)}
-                                                        onChange={(e) => {
-                                                            if (e.target.checked) setSelectedSequences(prev => [...prev, seqName]);
-                                                            else setSelectedSequences(prev => prev.filter(s => s !== seqName));
-                                                        }}
-                                                        style={{ width: 17, height: 17, cursor: 'pointer', accentColor: '#2563eb' }}
-                                                    />
-                                                    {seqName}
-                                                </label>
-                                            );
-                                        })}
-                                    </div>
+                                <div style={{ marginBottom: 20 }}>
+                                    <SequenceSelectorBox
+                                        sequences={effectiveSequences}
+                                        selectedSequences={selectedSequences}
+                                        onChange={setSelectedSequences}
+                                    />
                                 </div>
                             )}
 

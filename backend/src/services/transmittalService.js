@@ -424,13 +424,22 @@ async function _internalGenerateTransmittal(projectId, adminId, targetExtraction
         };
     });
 
+    const normProjName = (project.name || '').toLowerCase().trim();
     const combinedSequences = new Set();
     allTransmittalDrawings.forEach(ext => {
-        if (Array.isArray(ext.sequences)) {
-            ext.sequences.forEach(s => combinedSequences.add(s));
+        const hasSelectedSeqs = Array.isArray(ext.sequences) && ext.sequences.length > 0;
+        if (hasSelectedSeqs) {
+            ext.sequences.forEach(s => {
+                if (s && String(s).toLowerCase().trim() !== normProjName) {
+                    combinedSequences.add(s);
+                }
+            });
+        } else {
+            const sHead = resolveSectionHeading(ext.storageGatewayPath || ext.fileUrl || '');
+            if (sHead && sHead.toLowerCase().trim() !== normProjName) {
+                combinedSequences.add(sHead);
+            }
         }
-        const sHead = resolveSectionHeading(ext.storageGatewayPath || ext.fileUrl || '');
-        if (sHead) combinedSequences.add(sHead);
     });
     const uniqueSequences = Array.from(combinedSequences);
 

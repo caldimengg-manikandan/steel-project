@@ -145,6 +145,10 @@ def extract_rfi(pdf_path, original_filename):
                     info = annot.info
                     content = info.get('content', '')
                     if content and content.strip():
+                        colors = getattr(annot, 'colors', {}) or {}
+                        stroke = colors.get('stroke') if isinstance(colors, dict) else None
+                        fill = colors.get('fill') if isinstance(colors, dict) else None
+                        is_blue_annot = is_blue_color(stroke, allow_cyan=True) or is_blue_color(fill, allow_cyan=True)
                         valid_annots.append({
                             'text': content.strip(),
                             'x0': annot.rect.x0,
@@ -152,7 +156,8 @@ def extract_rfi(pdf_path, original_filename):
                             'x1': annot.rect.x1,
                             'y1': annot.rect.y1,
                             'rect': annot.rect,
-                            'is_annot': True
+                            'is_annot': True,
+                            'is_blue': is_blue_annot
                         })
 
             # ---------------------------------------------------------------
@@ -252,11 +257,29 @@ def extract_rfi(pdf_path, original_filename):
             valid_annots = unique_annots
 
             # 2. Pair Q markers with their description boxes
+            def is_item_blue(item):
+                if item.get('is_blue'):
+                    return True
+                r = item.get('rect')
+                if not r:
+                    return False
+                for b in blue_boxes:
+                    if (b + (-15, -15, 15, 15)).intersects(r):
+                        return True
+                return False
+
+            has_blue_q = any(
+                get_q_num(item['text']) and is_item_blue(item)
+                for item in valid_annots
+            )
+
             page_rfis = []
             used_annot_descs = set()
 
             for a in valid_annots:
                 text = a['text']
+                if has_blue_q and get_q_num(text) and not is_item_blue(a):
+                    continue
 
                 # Check if it's a STANDALONE Q marker (e.g. exactly "Q1", "Q1.", "Q1)", "(Q1)")
                 standalone_match = re.match(
@@ -322,8 +345,8 @@ def extract_rfi(pdf_path, original_filename):
                         area_penalty = min(sib_area / 4000.0, 5000.0)
                         long_desc_bonus = 15000 if (sibling.get('is_annot') and len(sibling['text'].strip()) >= 50 and rect_dist < 25) else 0
                         same_box_bonus = 10000 if in_same_box else 0
-                        annot_bonus = 2000 if sibling.get('is_annot') else 0
-                        dist = rect_dist + 0.01 * center_dist + area_penalty - same_box_bonus - annot_bonus - long_desc_bonus
+                        same_layer_bonus = 2000 if (bool(a.get('is_annot')) == bool(sibling.get('is_annot'))) else 0
+                        dist = rect_dist + 0.01 * center_dist + area_penalty - same_box_bonus - same_layer_bonus - long_desc_bonus
 
                         if dist < min_dist and rect_dist < 250:
                             if (len(sibling['text']) > 5 or 'response' in sibling['text'].lower()) and len(sibling['text']) < 3000:

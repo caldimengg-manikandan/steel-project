@@ -1,4 +1,5 @@
 import { getProjectTargetSequences } from '../../utils/sequenceUtils';
+import SequenceSelectorBox from '../../components/SequenceSelectorBox';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { adminListProjects } from '../../services/projectApi';
@@ -755,45 +756,14 @@ export default function AdminRfi() {
                                             {/* Target Sequences */}
                                             {sequencesToDisplay.length > 0 && (
                                                 <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14 }}>
-                                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                                                        Target Sequences
-                                                    </div>
-                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                                                        {sequencesToDisplay.map((seq: any, idx: number) => {
-                                                            const isChecked = selectedSequences.includes(seq.name);
-                                                            return (
-                                                                <label
-                                                                    key={idx}
-                                                                    style={{
-                                                                        display: 'inline-flex',
-                                                                        alignItems: 'center',
-                                                                        gap: 8,
-                                                                        padding: '6px 12px',
-                                                                        borderRadius: 8,
-                                                                        cursor: 'pointer',
-                                                                        background: isChecked ? 'rgba(37,99,235,0.08)' : '#f8fafc',
-                                                                        border: `1px solid ${isChecked ? '#2563eb' : '#cbd5e1'}`,
-                                                                        color: isChecked ? '#1d4ed8' : '#1e293b',
-                                                                        fontSize: 13,
-                                                                        fontWeight: isChecked ? 600 : 500,
-                                                                        userSelect: 'none',
-                                                                        transition: 'all 0.15s'
-                                                                    }}
-                                                                >
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={isChecked}
-                                                                        onChange={(e) => {
-                                                                            if (e.target.checked) setSelectedSequences(prev => [...prev, seq.name]);
-                                                                            else setSelectedSequences(prev => prev.filter(s => s !== seq.name));
-                                                                        }}
-                                                                        style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#2563eb' }}
-                                                                    />
-                                                                    {seq.name}{getSowNameForSequence(seq.name) ? ` (${getSowNameForSequence(seq.name)})` : ''}
-                                                                </label>
-                                                            );
-                                                        })}
-                                                    </div>
+                                                    <SequenceSelectorBox
+                                                        sequences={sequencesToDisplay.map((seq: any) => ({
+                                                            name: seq.name,
+                                                            label: `${seq.name}${getSowNameForSequence(seq.name) ? ` (${getSowNameForSequence(seq.name)})` : ''}`,
+                                                        }))}
+                                                        selectedSequences={selectedSequences}
+                                                        onChange={setSelectedSequences}
+                                                    />
                                                 </div>
                                             )}
 

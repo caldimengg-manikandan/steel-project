@@ -13,6 +13,7 @@ import {
 import { IconUpload, IconTrash } from './Icons';
 import { isFullAccessUser } from '../types';
 import DateInput from './DateInput';
+import SequenceSelectorBox from './SequenceSelectorBox';
 
 interface RfiExtractionPanelProps {
     projectId: string;
@@ -370,26 +371,11 @@ export default function RfiExtractionPanel({
 
                             {sequences && sequences.length > 0 && (
                                 <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 14 }}>
-                                    <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.6 }}>Target Sequences</div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                                        {sequences.map((seq, idx) => {
-                                            const isChecked = selectedSequences.includes(seq.name);
-                                            return (
-                                                <label key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: isChecked ? 600 : 500, userSelect: 'none', border: `1px solid ${isChecked ? '#2563eb' : '#cbd5e1'}`, background: isChecked ? 'rgba(37,99,235,0.08)' : '#f8fafc', color: isChecked ? '#1d4ed8' : '#1e293b', transition: 'all 0.15s' }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isChecked}
-                                                        onChange={(e) => {
-                                                            if (e.target.checked) setSelectedSequences(prev => [...prev, seq.name]);
-                                                            else setSelectedSequences(prev => prev.filter(s => s !== seq.name));
-                                                        }}
-                                                        style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#2563eb' }}
-                                                    />
-                                                    {seq.name}
-                                                </label>
-                                            );
-                                        })}
-                                    </div>
+                                    <SequenceSelectorBox
+                                        sequences={sequences}
+                                        selectedSequences={selectedSequences}
+                                        onChange={setSelectedSequences}
+                                    />
                                 </div>
                             )}
 

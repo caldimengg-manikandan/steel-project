@@ -41,6 +41,8 @@ function mapRfiExtractionsToRows(rfiExtractions) {
                 const caldimSk = (rfiObj.skNumber && rfiObj.skNumber.trim()) || fallbackSk || rfiObj.rfiNumber || '';
                 rfis.push({
                     ...rfiObj,
+                    extractionId: String(ext._id),
+                    itemId: String(rfiObj._id || ''),
                     caldimSk,
                     rfiNumber: caldimSk,
                     clientRfiNumber: rfiObj.clientRfiNumber || '',
@@ -69,6 +71,8 @@ function mapCdrfiExtractionsToRows(cdrfiExtractions) {
             ext.rfis.forEach(item => {
                 const obj = typeof item.toObject === 'function' ? item.toObject() : item;
                 cdrfis.push({
+                    extractionId: String(ext._id),
+                    itemId: String(obj._id || ''),
                     caldimCdrfiNo: (obj.skNumber && obj.skNumber.trim()) || fallbackSk || obj.rfiNumber || '',
                     clientCdrfiNo: obj.clientRfiNumber || '',
                     status: (obj.status || 'OPEN').toUpperCase(),
@@ -173,6 +177,183 @@ exports.getReportDraft = async (req, res) => {
     }
 };
 
+async function syncReportEditsBackToExtractions(projectId, req, rfiData, cdrfiData) {
+    const parseOptDate = (val) => {
+        if (!val) return null;
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+    };
+
+    const actorName = getActorFromReq(req) || 'System';
+    let fallbackAdminId = req?.user?._id || req?.principal?.id || null;
+    if (!fallbackAdminId && mongoose.Types.ObjectId.isValid(projectId)) {
+        const proj = await Project.findById(projectId).select('createdByAdminId createdByUserId').lean();
+        fallbackAdminId = proj?.createdByAdminId || proj?.createdByUserId || projectId;
+    }
+
+    if (Array.isArray(rfiData)) {
+        const byExt = new Map();
+        const newRows = [];
+        for (const row of rfiData) {
+            if (!row) continue;
+            if (row.extractionId && row.itemId && !row.isCustomRow) {
+                if (!byExt.has(row.extractionId)) byExt.set(row.extractionId, []);
+                byExt.get(row.extractionId).push(row);
+            } else if (row.caldimSk || row.rfiNumber || row.description || row.response || row.clientRfiNumber || row.remarks) {
+                newRows.push(row);
+            }
+        }
+        for (const [extId, rows] of byExt.entries()) {
+            try {
+                const ext = await RfiExtraction.findById(extId);
+                if (!ext || !Array.isArray(ext.rfis)) continue;
+                let changed = false;
+                for (const row of rows) {
+                    const item = ext.rfis.id(row.itemId);
+                    if (!item) continue;
+                    if (row.caldimSk !== undefined) item.skNumber = row.caldimSk;
+                    if (row.description !== undefined) item.description = row.description;
+                    if (row.response !== undefined) item.response = row.response;
+                    if (row.status !== undefined) item.status = String(row.status || 'OPEN').toUpperCase();
+                    if (row.clientRfiNumber !== undefined) item.clientRfiNumber = row.clientRfiNumber;
+                    if (row.priority !== undefined) item.priority = row.priority;
+                    if (row.seqArea !== undefined) item.seqArea = row.seqArea;
+                    if (row.remarks !== undefined) item.remarks = row.remarks;
+                    if (row.sentDate !== undefined) {
+                        const parsed = parseOptDate(row.sentDate);
+                        if (parsed) item.sentOn = parsed;
+                    }
+                    if (row.receivedDate !== undefined) {
+                        item.closedOn = parseOptDate(row.receivedDate);
+                    }
+                    changed = true;
+                }
+                if (changed) await ext.save();
+            } catch (e) {
+                console.warn('[RfiReportSync] Failed to sync RFI extraction:', e.message);
+            }
+        }
+        if (newRows.length > 0 && mongoose.Types.ObjectId.isValid(projectId)) {
+            for (const row of newRows) {
+                try {
+                    const sk = (row.caldimSk || row.rfiNumber || 'Manual RFI').trim();
+                    const sentOn = parseOptDate(row.sentDate) || new Date();
+                    const closedOn = parseOptDate(row.receivedDate);
+                    const created = await RfiExtraction.create({
+                        projectId,
+                        createdByAdminId: fallbackAdminId,
+                        uploadedBy: actorName,
+                        originalFileName: `${sk} (Manual Entry)`,
+                        status: 'completed',
+                        sentOn,
+                        sequences: row.seqArea ? String(row.seqArea).split(',').map(s => s.trim()).filter(Boolean) : [],
+                        rfis: [{
+                            rfiNumber: sk,
+                            skNumber: sk,
+                            refDrawing: `${sk} (Manual Entry)`,
+                            clientRfiNumber: row.clientRfiNumber || '',
+                            status: String(row.status || 'OPEN').toUpperCase(),
+                            priority: row.priority || '',
+                            seqArea: row.seqArea || '',
+                            sentOn,
+                            closedOn,
+                            description: row.description || '',
+                            response: row.response || '',
+                            remarks: row.remarks || '',
+                        }],
+                    });
+                    row.extractionId = String(created._id);
+                    row.itemId = String(created.rfis[0]._id);
+                    row.isCustomRow = false;
+                } catch (e) {
+                    console.warn('[RfiReportSync] Failed to create manual RFI extraction:', e.message);
+                }
+            }
+        }
+    }
+
+    if (Array.isArray(cdrfiData)) {
+        const byExt = new Map();
+        const newCdrfiRows = [];
+        for (const row of cdrfiData) {
+            if (!row) continue;
+            if (row.extractionId && row.itemId && !row.isCustomRow) {
+                if (!byExt.has(row.extractionId)) byExt.set(row.extractionId, []);
+                byExt.get(row.extractionId).push(row);
+            } else if (row.caldimCdrfiNo || row.description || row.response || row.clientCdrfiNo || row.remarks) {
+                newCdrfiRows.push(row);
+            }
+        }
+        for (const [extId, rows] of byExt.entries()) {
+            try {
+                const ext = await CdrfiExtraction.findById(extId);
+                if (!ext || !Array.isArray(ext.rfis)) continue;
+                let changed = false;
+                for (const row of rows) {
+                    const item = ext.rfis.id(row.itemId);
+                    if (!item) continue;
+                    if (row.caldimCdrfiNo !== undefined) item.skNumber = row.caldimCdrfiNo;
+                    if (row.description !== undefined) item.description = row.description;
+                    if (row.response !== undefined) item.response = row.response;
+                    if (row.status !== undefined) item.status = String(row.status || 'OPEN').toUpperCase();
+                    if (row.clientCdrfiNo !== undefined) item.clientRfiNumber = row.clientCdrfiNo;
+                    if (row.priority !== undefined) item.priority = row.priority;
+                    if (row.seqArea !== undefined) item.seqArea = row.seqArea;
+                    if (row.remarks !== undefined) item.remarks = row.remarks;
+                    if (row.sentDate !== undefined) {
+                        const parsed = parseOptDate(row.sentDate);
+                        if (parsed) item.sentOn = parsed;
+                    }
+                    if (row.receivedDate !== undefined) {
+                        item.closedOn = parseOptDate(row.receivedDate);
+                    }
+                    changed = true;
+                }
+                if (changed) await ext.save();
+            } catch (e) {
+                console.warn('[RfiReportSync] Failed to sync CDRFI extraction:', e.message);
+            }
+        }
+        if (newCdrfiRows.length > 0 && mongoose.Types.ObjectId.isValid(projectId)) {
+            for (const row of newCdrfiRows) {
+                try {
+                    const sk = (row.caldimCdrfiNo || 'Manual CDRFI').trim();
+                    const sentOn = parseOptDate(row.sentDate) || new Date();
+                    const closedOn = parseOptDate(row.receivedDate);
+                    const created = await CdrfiExtraction.create({
+                        projectId,
+                        createdByAdminId: fallbackAdminId,
+                        uploadedBy: actorName,
+                        originalFileName: `${sk} (Manual Entry)`,
+                        status: 'completed',
+                        sentOn,
+                        sequences: row.seqArea ? String(row.seqArea).split(',').map(s => s.trim()).filter(Boolean) : [],
+                        rfis: [{
+                            rfiNumber: sk,
+                            skNumber: sk,
+                            refDrawing: `${sk} (Manual Entry)`,
+                            clientRfiNumber: row.clientCdrfiNo || '',
+                            status: String(row.status || 'OPEN').toUpperCase(),
+                            priority: row.priority || '',
+                            seqArea: row.seqArea || '',
+                            sentOn,
+                            closedOn,
+                            description: row.description || '',
+                            response: row.response || '',
+                            remarks: row.remarks || '',
+                        }],
+                    });
+                    row.extractionId = String(created._id);
+                    row.itemId = String(created.rfis[0]._id);
+                    row.isCustomRow = false;
+                } catch (e) {
+                    console.warn('[RfiReportSync] Failed to create manual CDRFI extraction:', e.message);
+                }
+            }
+        }
+    }
+}
+
 exports.saveReportDraft = async (req, res) => {
     try {
         const { projectId } = req.params;
@@ -183,6 +364,8 @@ exports.saveReportDraft = async (req, res) => {
             rfiData,
             status 
         } = req.body;
+
+        await syncReportEditsBackToExtractions(projectId, req, rfiData, cdrfiData);
 
         let report;
         
@@ -216,6 +399,7 @@ exports.submitReport = async (req, res) => {
         let report;
         
         if (req.body && Object.keys(req.body).length > 0) {
+            await syncReportEditsBackToExtractions(projectId, req, req.body.rfiData, req.body.cdrfiData);
             const { reportDate, cdrfiData, rfiData } = req.body;
             report = await RfiReport.findByIdAndUpdate(
                 reportId,
