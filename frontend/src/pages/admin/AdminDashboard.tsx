@@ -6,6 +6,8 @@ import { useSettings } from '../../context/SettingsContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../utils/dateUtils';
 import type { Client } from '../../types';
+import { DelayedTasksPopover } from '../../components/DelayedTasksCard';
+import { getProjectDelayedTasks } from '../../utils/delayedTasks';
 
 function StatusBadge({ status, rawStatus }: { status: string, rawStatus?: string }) {
     const map: Record<string, string> = {
@@ -37,6 +39,7 @@ export default function AdminDashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [clientFilter, setClientFilter] = useState('ALL');
+    const [showDelayedDetails, setShowDelayedDetails] = useState(false);
     const navigate = useNavigate();
     const { settings } = useSettings();
     const { user } = useAuth();
@@ -86,6 +89,10 @@ export default function AdminDashboard() {
         navigate(`/admin/projects/${projectId}`);
     };
 
+    const delayedTasks = (stats?.allProjects || stats?.recentProjects || []).flatMap((p: any) =>
+        getProjectDelayedTasks(p)
+    );
+
     return (
         <div>
             <div className="page-header">
@@ -122,6 +129,39 @@ export default function AdminDashboard() {
                         <div className="stat-card-label">Active Projects</div>
                         <div className="stat-card-value text-violet">{stats.activeProjects || 0}</div>
                         <div className="stat-card-meta">Projects currently in progress</div>
+                    </div>
+                )}
+
+                {settings.moduleProjects && (
+                    <div style={{ position: 'relative' }}>
+                        <div
+                            className="stat-card"
+                            onClick={() => delayedTasks.length > 0 && setShowDelayedDetails((prev) => !prev)}
+                            style={{
+                                borderTop: '3px solid #dc2626',
+                                cursor: delayedTasks.length > 0 ? 'pointer' : 'default',
+                                userSelect: 'none',
+                            }}
+                        >
+                            <div className="stat-card-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span>Delayed Tasks</span>
+                                {delayedTasks.length > 0 && (
+                                    <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626' }}>
+                                        {showDelayedDetails ? '▲' : '▼'}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="stat-card-value" style={{ color: '#dc2626' }}>
+                                {delayedTasks.length}
+                            </div>
+                            <div className="stat-card-meta">Overdue without uploads</div>
+                        </div>
+                        <DelayedTasksPopover
+                            tasks={delayedTasks}
+                            isAdminView
+                            isOpen={showDelayedDetails}
+                            onClose={() => setShowDelayedDetails(false)}
+                        />
                     </div>
                 )}
             </div>

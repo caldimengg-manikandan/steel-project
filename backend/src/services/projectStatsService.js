@@ -94,6 +94,25 @@ async function attachProjectStats(projects) {
         };
     });
 
+    // Fetch lightweight deduplicated extraction sequence+purpose pairs per project for delay checks
+    const extractionSeqDocs = await DrawingExtraction.find({ projectId: { $in: projectIds } })
+        .select('projectId sequences uploadPurpose')
+        .lean();
+    const extractionMap = {};
+    const extractionSeen = {};
+    extractionSeqDocs.forEach((doc) => {
+        const pid = doc.projectId.toString();
+        const seqs = Array.isArray(doc.sequences) ? doc.sequences : [];
+        const purpose = doc.uploadPurpose || '';
+        if (seqs.length === 0) return;
+        const sig = `${purpose}|${seqs.join(',')}`;
+        if (!extractionSeen[pid]) extractionSeen[pid] = new Set();
+        if (extractionSeen[pid].has(sig)) return;
+        extractionSeen[pid].add(sig);
+        if (!extractionMap[pid]) extractionMap[pid] = [];
+        extractionMap[pid].push({ sequences: seqs, uploadPurpose: purpose });
+    });
+
     // ── 2. Aggregate RFI Stats ──────────────────────────────
     const rfiCounts = await RfiExtraction.aggregate([
         { $match: { projectId: { $in: projectIds } } },
@@ -325,6 +344,7 @@ async function attachProjectStats(projects) {
             drawingCount: stats.total,
             approvalCount: stats.approvalCount,
             fabricationCount: stats.fabricationCount,
+            extractions: extractionMap[pObj._id.toString()] || [],
             openRfiCount: rfiStats.openRfiCount,
             closedRfiCount: rfiStats.closedRfiCount,
             totalCO: coStats.totalCO,

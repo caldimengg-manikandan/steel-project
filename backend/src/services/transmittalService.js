@@ -424,7 +424,8 @@ async function _internalGenerateTransmittal(projectId, adminId, targetExtraction
         };
     });
 
-    const normProjName = (project.name || '').toLowerCase().trim();
+    const projDoc = await Project.findById(projectId).select('name').lean();
+    const normProjName = (projDoc?.name || '').toLowerCase().trim();
     const combinedSequences = new Set();
     allTransmittalDrawings.forEach(ext => {
         const hasSelectedSeqs = Array.isArray(ext.sequences) && ext.sequences.length > 0;

@@ -140,6 +140,7 @@ export function evaluateRowDelay(
  */
 export function getProjectDelayedTasks(project: any, extractions?: any[]): DelayedTaskItem[] {
     if (!project) return [];
+    const effectiveExtractions = extractions ?? project.extractions;
     const projectId = String(project._id || project.id || '');
     const projectName = project.name || 'Project';
     const items: DelayedTaskItem[] = [];
@@ -148,7 +149,7 @@ export function getProjectDelayedTasks(project: any, extractions?: any[]): Delay
     const checkRow = (row: any, seqName: string, sowName: string) => {
         const key = `${normSeqKey(seqName)}_${normSeqKey(sowName)}`;
         if (seen.has(key)) return;
-        const res = evaluateRowDelay(row, extractions, [seqName, sowName]);
+        const res = evaluateRowDelay(row, effectiveExtractions, [seqName, sowName]);
         if (res.isDelayed) {
             seen.add(key);
             items.push({

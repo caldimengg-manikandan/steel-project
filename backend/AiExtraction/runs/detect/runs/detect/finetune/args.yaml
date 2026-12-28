@@ -1,6 +1,6 @@
 task: detect
 mode: train
-model: Models\steelfab_best.pt
+model: runs\detect\runs\detect\finetune\weights\last.pt
 data: data.yaml
 epochs: 80
 time: null
@@ -24,7 +24,7 @@ single_cls: false
 rect: true
 cos_lr: false
 close_mosaic: 10
-resume: false
+resume: runs\detect\runs\detect\finetune\weights\last.pt
 amp: true
 fraction: 1.0
 profile: false
@@ -77,7 +77,7 @@ momentum: 0.937
 weight_decay: 0.0005
 warmup_epochs: 3.0
 warmup_momentum: 0.8
-warmup_bias_lr: 0.1
+warmup_bias_lr: 0.0
 box: 7.5
 cls: 0.5
 dfl: 1.5
@@ -97,7 +97,7 @@ perspective: 0.0
 flipud: 0.0
 fliplr: 0.0
 bgr: 0.0
-mosaic: 0.2
+mosaic: 0.0
 mixup: 0.0
 cutmix: 0.0
 copy_paste: 0.0
