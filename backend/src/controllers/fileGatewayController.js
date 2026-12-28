@@ -239,16 +239,33 @@ exports.browse = async (req, res) => {
         // Fetch uploadedBy usernames from DB for file items that don't have it yet
         const fileNames = entries.filter(e => e.type !== 'directory' && !e.uploadedBy).map(e => e.name);
         if (fileNames.length > 0) {
-            const [drawingDocs, rfiDocs, cdrfiDocs] = await Promise.all([
+            const cleanReqForMeta = (requestedPath || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+            const [drawingDocs, rfiDocs, cdrfiDocs, gridfsMetaDocs] = await Promise.all([
                 DrawingExtraction.find({ originalFileName: { $in: fileNames } }).select('originalFileName uploadedBy').lean(),
                 RfiExtraction.find({ originalFileName: { $in: fileNames } }).select('originalFileName uploadedBy').lean(),
                 CdrfiExtraction.find({ originalFileName: { $in: fileNames } }).select('originalFileName uploadedBy').lean(),
+                (mongoose.connection.readyState === 1 && mongoose.connection.db && cleanReqForMeta)
+                    ? mongoose.connection.db.collection('uploads.files')
+                        .find({
+                            'metadata.path': new RegExp('^' + cleanReqForMeta.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'),
+                            $or: [
+                                { 'metadata.originalName': { $in: fileNames } },
+                                { filename: { $in: fileNames } }
+                            ]
+                        })
+                        .project({ filename: 1, 'metadata.originalName': 1, 'metadata.uploadedBy': 1 })
+                        .toArray()
+                    : Promise.resolve([]),
             ]);
 
             const userMap = {};
-            drawingDocs.forEach(d => { userMap[d.originalFileName] = d.uploadedBy; });
-            rfiDocs.forEach(r => { userMap[r.originalFileName] = r.uploadedBy; });
-            cdrfiDocs.forEach(c => { userMap[c.originalFileName] = c.uploadedBy; });
+            gridfsMetaDocs.forEach(gf => {
+                const key = gf.metadata?.originalName || gf.filename;
+                if (key && gf.metadata?.uploadedBy) userMap[key] = gf.metadata.uploadedBy;
+            });
+            drawingDocs.forEach(d => { if (d.uploadedBy) userMap[d.originalFileName] = d.uploadedBy; });
+            rfiDocs.forEach(r => { if (r.uploadedBy) userMap[r.originalFileName] = r.uploadedBy; });
+            cdrfiDocs.forEach(c => { if (c.uploadedBy) userMap[c.originalFileName] = c.uploadedBy; });
 
             entries.forEach(e => {
                 if (e.type !== 'directory' && !e.uploadedBy && userMap[e.name]) {

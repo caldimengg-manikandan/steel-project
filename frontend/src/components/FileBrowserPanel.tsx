@@ -1020,7 +1020,7 @@ export default function FileBrowserPanel({ projectId, projectName, canUpload, se
                                         )}
                                     </td>
                                     <td style={{ padding: '12px 20px', color: 'var(--color-text-secondary)', fontSize: 13 }}>
-                                        {file.type === 'directory' ? '-' : ((file as any).uploadedBy || 'admin')}
+                                        {file.type === 'directory' ? '-' : ((file as any).uploadedBy || '-')}
                                     </td>
                                     <td style={{ padding: '12px 20px', color: 'var(--color-text-muted)', fontSize: 13 }}>
                                         {formatDate(file.modified)}
