@@ -254,7 +254,7 @@ export default function TransmittalPanel({ projectId, canEdit, sequences }: { pr
                                             <td className="text-muted">{formatDate(t.updatedAt || t.createdAt)}</td>
                                             <td>
                                                 <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                                    • {drawingCount}
+                                                    {drawingCount}
                                                 </span>
                                             </td>
                                             <td>
@@ -272,7 +272,7 @@ export default function TransmittalPanel({ projectId, canEdit, sequences }: { pr
                                 return (
                                     <Fragment key={t._id}>
                                         <tr style={{ opacity: t.isVoided ? 0.5 : 1, textDecoration: t.isVoided ? 'line-through' : 'none', background: t.isVoided ? '#f8fafc' : 'transparent' }}>
-                                            <td style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>
+                                            <td style={{ fontWeight: 600, color: 'var(--color-text-primary)', whiteSpace: 'nowrap' }}>
                                                 TR-{String(t.transmittalNumber).padStart(3, '0')}
                                                 {t.isVoided && <span style={{ marginLeft: 8, fontSize: 10, background: '#fee2e2', color: '#b91c1c', padding: '2px 5px', borderRadius: 4, fontWeight: 700, textDecoration: 'none', display: 'inline-block' }}>VOIDED</span>}
                                             </td>
@@ -289,15 +289,15 @@ export default function TransmittalPanel({ projectId, canEdit, sequences }: { pr
                                                     <span style={{ fontSize: 12, color: '#94a3b8' }}>None</span>
                                                 )}
                                             </td>
-                                            <td className={t.isVoided ? "" : "text-muted"}>{formatDate(t.createdAt)}</td>
-                                            <td className={t.isVoided ? "" : "text-muted"}>{formatDate(t.updatedAt || t.createdAt)}</td>
+                                            <td className={t.isVoided ? "" : "text-muted"} style={{ whiteSpace: 'nowrap' }}>{formatDate(t.createdAt)}</td>
+                                            <td className={t.isVoided ? "" : "text-muted"} style={{ whiteSpace: 'nowrap' }}>{formatDate(t.updatedAt || t.createdAt)}</td>
                                             <td>
-                                                <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, filter: t.isVoided ? 'grayscale(100%)' : 'none' }}>
-                                                    • {drawingCount}
+                                                <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, filter: t.isVoided ? 'grayscale(100%)' : 'none', whiteSpace: 'nowrap' }}>
+                                                    {drawingCount}
                                                 </span>
                                             </td>
                                             <td>
-                                                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', textDecoration: 'none' }}>
+                                                <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                                                     {!t.isVoided && (
                                                         <>
                                                             <button
