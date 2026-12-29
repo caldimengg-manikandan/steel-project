@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
 const storageGateway = require('../utils/storageGateway');
+const { orderBySkGroups } = require('../utils/rfiGrouping');
 
 const LOGO_DEFAULT = path.join(__dirname, '../../../frontend/src/assets/excel_im/excel_img.png');
 
@@ -210,7 +211,8 @@ exports.generateCdrfiLogExcel = async (cdrfiExtractions, projectDetails, baseUrl
 
     sheet.views = [{ state: 'frozen', ySplit: 4 }];
 
-    allRfis.forEach((item, index) => {
+    const { orderedItems: groupedCdrfis, spans: skSpans } = orderBySkGroups(allRfis, (item) => item.skNumber || '');
+    groupedCdrfis.forEach((item, index) => {
         const excelRowNum = index + 5;
         const isEvenGroup = index % 2 === 1;
         const rowFill = isEvenGroup ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } } : { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
@@ -302,6 +304,13 @@ exports.generateCdrfiLogExcel = async (cdrfiExtractions, projectDetails, baseUrl
         dataRow.getCell(cursor).value = item.remarks || '';
         dataRow.getCell(cursor).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'left', wrapText: true }, border: commonBorder };
     });
+
+    // Merge only SK # column (col 3) for grouped rows
+    for (const span of skSpans) {
+        if (span.count > 1) {
+            sheet.mergeCells(span.startIdx + 5, 3, span.startIdx + span.count + 4, 3);
+        }
+    }
 
     const buffer = await workbook.xlsx.writeBuffer();
     return { buffer, filename: 'CDRFI_Log.xlsx' };

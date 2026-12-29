@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
 const storageGateway = require('../utils/storageGateway');
+const { orderBySkGroups } = require('../utils/rfiGrouping');
 
 const LOGO_DEFAULT = path.join(__dirname, '../../../frontend/src/assets/excel_im/excel_img.png');
 
@@ -220,7 +221,8 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
     };
 
     // ── Row rendering ─────────────────────────────────────────
-    allRfis.forEach((item, index) => {
+    const { orderedItems: groupedRfis, spans: skSpans } = orderBySkGroups(allRfis, (item) => item.skNumber || '');
+    groupedRfis.forEach((item, index) => {
         const excelRowNum = index + 3;
         const isEvenGroup = index % 2 === 1;
         const rowFill = isEvenGroup ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } } : { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
@@ -312,6 +314,13 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
         dataRow.getCell(10).value = item.remarks || '';
         dataRow.getCell(10).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'left', wrapText: true }, border: commonBorder };
     });
+
+    // Merge only CALDIM SK column (col 1) for grouped rows
+    for (const span of skSpans) {
+        if (span.count > 1) {
+            sheet.mergeCells(span.startIdx + 3, 1, span.startIdx + span.count + 2, 1);
+        }
+    }
 
     const buffer = await workbook.xlsx.writeBuffer();
     return { buffer, filename: 'RFI_Log.xlsx' };

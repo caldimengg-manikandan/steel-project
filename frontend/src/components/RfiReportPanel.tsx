@@ -3,6 +3,30 @@ import { useMessage } from '../context/MessageContext';
 import { fetchRfiReports, fetchRfiReportDraft, saveRfiReportDraft, submitRfiReport, getRfiReportDownloadUrl } from '../services/rfiReportApi';
 import DateInput from './DateInput';
 
+interface GroupedSkRow {
+    key: string;
+    indices: number[];
+    firstIdx: number;
+    firstRow: any;
+}
+
+function groupRowsBySk(rows: any[], getSk: (row: any) => string): GroupedSkRow[] {
+    const groups: GroupedSkRow[] = [];
+    const map = new Map<string, GroupedSkRow>();
+    rows.forEach((row, idx) => {
+        const rawSk = String(getSk(row) || '').trim();
+        const key = rawSk ? rawSk.toUpperCase() : `__EMPTY_${idx}`;
+        if (!map.has(key)) {
+            const grp: GroupedSkRow = { key, indices: [idx], firstIdx: idx, firstRow: row };
+            map.set(key, grp);
+            groups.push(grp);
+        } else {
+            map.get(key)!.indices.push(idx);
+        }
+    });
+    return groups;
+}
+
 function AutoTextarea({
     value,
     onChange,
@@ -331,71 +355,96 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {rfiData.map((row, idx) => (
-                                        <tr
-                                            key={idx}
-                                            draggable={editMode}
-                                            onDragStart={(e) => {
-                                                if (!editMode) return;
-                                                setDragRowIdx(idx);
-                                                e.dataTransfer.effectAllowed = 'move';
-                                            }}
-                                            onDragOver={(e) => {
-                                                if (!editMode || dragRowIdx === null) return;
-                                                e.preventDefault();
-                                                setDragOverRowIdx(idx);
-                                            }}
-                                            onDrop={(e) => {
-                                                e.preventDefault();
-                                                if (!editMode || dragRowIdx === null || dragRowIdx === idx) {
-                                                    setDragRowIdx(null);
-                                                    setDragOverRowIdx(null);
-                                                    return;
-                                                }
-                                                const next = [...rfiData];
-                                                const [moved] = next.splice(dragRowIdx, 1);
-                                                next.splice(idx, 0, moved);
-                                                setRfiData(next);
-                                                setDragRowIdx(null);
-                                                setDragOverRowIdx(null);
-                                            }}
-                                            onDragEnd={() => {
-                                                setDragRowIdx(null);
-                                                setDragOverRowIdx(null);
-                                            }}
-                                            style={{
-                                                borderTop: dragOverRowIdx === idx ? '2px solid #2563eb' : undefined,
-                                            }}
-                                        >
-                                            {editMode && (
-                                                <td style={{ textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none' }} title="Drag to reorder">
-                                                    ⋮⋮
-                                                </td>
-                                            )}
-                                            <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimSk || row.rfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].caldimSk = e.target.value; nd[idx].rfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td style={{ position: 'sticky', left: 130, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientRfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].clientRfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status || 'OPEN'} onChange={e => { const nd = [...rfiData]; nd[idx].status = e.target.value; setRfiData(nd); }} disabled={!editMode}>
-                                                    <option value="OPEN">OPEN</option>
-                                                    <option value="CLOSED">CLOSED</option>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority || ''} onChange={e => { const nd = [...rfiData]; nd[idx].priority = e.target.value; setRfiData(nd); }} disabled={!editMode}>
-                                                    <option value="">—</option>
-                                                    <option value="High">High</option>
-                                                    <option value="Medium">Medium</option>
-                                                    <option value="Low">Low</option>
-                                                </select>
-                                            </td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].sentDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...rfiData]; nd[idx].seqArea = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><AutoTextarea value={row.description || ''} onChange={val => { const nd = [...rfiData]; nd[idx].description = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><AutoTextarea value={row.response || ''} onChange={val => { const nd = [...rfiData]; nd[idx].response = val; nd[idx].status = val.trim() ? 'CLOSED' : 'OPEN'; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].receivedDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><AutoTextarea value={row.remarks || ''} onChange={val => { const nd = [...rfiData]; nd[idx].remarks = val; setRfiData(nd); }} disabled={!editMode} /></td>
-                                        </tr>
-                                    ))}
+                                    {groupRowsBySk(rfiData, (r) => r.caldimSk || r.rfiNumber || '').flatMap((grp) =>
+                                        grp.indices.map((idx, subIdx) => {
+                                            const row = rfiData[idx];
+                                            return (
+                                                <tr
+                                                    key={idx}
+                                                    draggable={editMode}
+                                                    onDragStart={(e) => {
+                                                        if (!editMode) return;
+                                                        setDragRowIdx(idx);
+                                                        e.dataTransfer.effectAllowed = 'move';
+                                                    }}
+                                                    onDragOver={(e) => {
+                                                        if (!editMode || dragRowIdx === null) return;
+                                                        e.preventDefault();
+                                                        setDragOverRowIdx(idx);
+                                                    }}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        if (!editMode || dragRowIdx === null || dragRowIdx === idx) {
+                                                            setDragRowIdx(null);
+                                                            setDragOverRowIdx(null);
+                                                            return;
+                                                        }
+                                                        const next = [...rfiData];
+                                                        const [moved] = next.splice(dragRowIdx, 1);
+                                                        next.splice(idx, 0, moved);
+                                                        setRfiData(next);
+                                                        setDragRowIdx(null);
+                                                        setDragOverRowIdx(null);
+                                                    }}
+                                                    onDragEnd={() => {
+                                                        setDragRowIdx(null);
+                                                        setDragOverRowIdx(null);
+                                                    }}
+                                                    style={{
+                                                        borderTop: dragOverRowIdx === idx ? '2px solid #2563eb' : undefined,
+                                                    }}
+                                                >
+                                                    {editMode && (
+                                                        <td style={{ textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none' }} title="Drag to reorder">
+                                                            ⋮⋮
+                                                        </td>
+                                                    )}
+                                                    {subIdx === 0 && (
+                                                        <td
+                                                            rowSpan={grp.indices.length}
+                                                            style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)', verticalAlign: 'middle' }}
+                                                        >
+                                                            <input
+                                                                type="text"
+                                                                className="form-control"
+                                                                style={{ padding: 4, width: '100%', background: 'transparent' }}
+                                                                value={row.caldimSk || row.rfiNumber || ''}
+                                                                onChange={(e) => {
+                                                                    const nd = [...rfiData];
+                                                                    grp.indices.forEach((i) => {
+                                                                        nd[i] = { ...nd[i], caldimSk: e.target.value, rfiNumber: e.target.value };
+                                                                    });
+                                                                    setRfiData(nd);
+                                                                }}
+                                                                disabled={!editMode}
+                                                            />
+                                                        </td>
+                                                    )}
+                                                    <td style={{ position: 'sticky', left: 130, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientRfiNumber || ''} onChange={e => { const nd = [...rfiData]; nd[idx].clientRfiNumber = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td>
+                                                        <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status || 'OPEN'} onChange={e => { const nd = [...rfiData]; nd[idx].status = e.target.value; setRfiData(nd); }} disabled={!editMode}>
+                                                            <option value="OPEN">OPEN</option>
+                                                            <option value="CLOSED">CLOSED</option>
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority || ''} onChange={e => { const nd = [...rfiData]; nd[idx].priority = e.target.value; setRfiData(nd); }} disabled={!editMode}>
+                                                            <option value="">—</option>
+                                                            <option value="High">High</option>
+                                                            <option value="Medium">Medium</option>
+                                                            <option value="Low">Low</option>
+                                                        </select>
+                                                    </td>
+                                                    <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].sentDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...rfiData]; nd[idx].seqArea = e.target.value; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><AutoTextarea value={row.description || ''} onChange={val => { const nd = [...rfiData]; nd[idx].description = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><AutoTextarea value={row.response || ''} onChange={val => { const nd = [...rfiData]; nd[idx].response = val; nd[idx].status = val.trim() ? 'CLOSED' : 'OPEN'; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...rfiData]; nd[idx].receivedDate = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><AutoTextarea value={row.remarks || ''} onChange={val => { const nd = [...rfiData]; nd[idx].remarks = val; setRfiData(nd); }} disabled={!editMode} /></td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
                                     {rfiData.length === 0 && (
                                         <tr>
                                             <td colSpan={10} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-muted)' }}>No RFIs found. Add a custom row below.</td>
@@ -428,71 +477,96 @@ export default function RfiReportPanel({ projectId, projectName, initialMode = '
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {cdrfiData.map((row, idx) => (
-                                        <tr
-                                            key={idx}
-                                            draggable={editMode}
-                                            onDragStart={(e) => {
-                                                if (!editMode) return;
-                                                setDragRowIdx(idx);
-                                                e.dataTransfer.effectAllowed = 'move';
-                                            }}
-                                            onDragOver={(e) => {
-                                                if (!editMode || dragRowIdx === null) return;
-                                                e.preventDefault();
-                                                setDragOverRowIdx(idx);
-                                            }}
-                                            onDrop={(e) => {
-                                                e.preventDefault();
-                                                if (!editMode || dragRowIdx === null || dragRowIdx === idx) {
-                                                    setDragRowIdx(null);
-                                                    setDragOverRowIdx(null);
-                                                    return;
-                                                }
-                                                const next = [...cdrfiData];
-                                                const [moved] = next.splice(dragRowIdx, 1);
-                                                next.splice(idx, 0, moved);
-                                                setCdrfiData(next);
-                                                setDragRowIdx(null);
-                                                setDragOverRowIdx(null);
-                                            }}
-                                            onDragEnd={() => {
-                                                setDragRowIdx(null);
-                                                setDragOverRowIdx(null);
-                                            }}
-                                            style={{
-                                                borderTop: dragOverRowIdx === idx ? '2px solid #2563eb' : undefined,
-                                            }}
-                                        >
-                                            {editMode && (
-                                                <td style={{ textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none' }} title="Drag to reorder">
-                                                    ⋮⋮
-                                                </td>
-                                            )}
-                                            <td style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.caldimCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].caldimCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td style={{ position: 'sticky', left: 140, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].clientCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status || 'OPEN'} onChange={e => { const nd = [...cdrfiData]; nd[idx].status = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
-                                                    <option value="OPEN">OPEN</option>
-                                                    <option value="CLOSED">CLOSED</option>
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].priority = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
-                                                    <option value="">—</option>
-                                                    <option value="High">High</option>
-                                                    <option value="Medium">Medium</option>
-                                                    <option value="Low">Low</option>
-                                                </select>
-                                            </td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].sentDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].seqArea = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><AutoTextarea value={row.description || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].description = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><AutoTextarea value={row.response || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].response = val; nd[idx].status = val.trim() ? 'CLOSED' : 'OPEN'; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].receivedDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                            <td><AutoTextarea value={row.remarks || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].remarks = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
-                                        </tr>
-                                    ))}
+                                    {groupRowsBySk(cdrfiData, (r) => r.caldimCdrfiNo || '').flatMap((grp) =>
+                                        grp.indices.map((idx, subIdx) => {
+                                            const row = cdrfiData[idx];
+                                            return (
+                                                <tr
+                                                    key={idx}
+                                                    draggable={editMode}
+                                                    onDragStart={(e) => {
+                                                        if (!editMode) return;
+                                                        setDragRowIdx(idx);
+                                                        e.dataTransfer.effectAllowed = 'move';
+                                                    }}
+                                                    onDragOver={(e) => {
+                                                        if (!editMode || dragRowIdx === null) return;
+                                                        e.preventDefault();
+                                                        setDragOverRowIdx(idx);
+                                                    }}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        if (!editMode || dragRowIdx === null || dragRowIdx === idx) {
+                                                            setDragRowIdx(null);
+                                                            setDragOverRowIdx(null);
+                                                            return;
+                                                        }
+                                                        const next = [...cdrfiData];
+                                                        const [moved] = next.splice(dragRowIdx, 1);
+                                                        next.splice(idx, 0, moved);
+                                                        setCdrfiData(next);
+                                                        setDragRowIdx(null);
+                                                        setDragOverRowIdx(null);
+                                                    }}
+                                                    onDragEnd={() => {
+                                                        setDragRowIdx(null);
+                                                        setDragOverRowIdx(null);
+                                                    }}
+                                                    style={{
+                                                        borderTop: dragOverRowIdx === idx ? '2px solid #2563eb' : undefined,
+                                                    }}
+                                                >
+                                                    {editMode && (
+                                                        <td style={{ textAlign: 'center', cursor: 'grab', color: '#94a3b8', userSelect: 'none' }} title="Drag to reorder">
+                                                            ⋮⋮
+                                                        </td>
+                                                    )}
+                                                    {subIdx === 0 && (
+                                                        <td
+                                                            rowSpan={grp.indices.length}
+                                                            style={{ position: 'sticky', left: 0, zIndex: 5, background: 'var(--color-bg-card, #fff)', verticalAlign: 'middle' }}
+                                                        >
+                                                            <input
+                                                                type="text"
+                                                                className="form-control"
+                                                                style={{ padding: 4, width: '100%', background: 'transparent' }}
+                                                                value={row.caldimCdrfiNo || ''}
+                                                                onChange={(e) => {
+                                                                    const nd = [...cdrfiData];
+                                                                    grp.indices.forEach((i) => {
+                                                                        nd[i] = { ...nd[i], caldimCdrfiNo: e.target.value };
+                                                                    });
+                                                                    setCdrfiData(nd);
+                                                                }}
+                                                                disabled={!editMode}
+                                                            />
+                                                        </td>
+                                                    )}
+                                                    <td style={{ position: 'sticky', left: 140, zIndex: 5, background: 'var(--color-bg-card, #fff)', boxShadow: '2px 0 5px -2px rgba(0,0,0,0.3)' }}><input type="text" className="form-control" style={{ padding: 4, width: '100%', background: 'transparent' }} value={row.clientCdrfiNo || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].clientCdrfiNo = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td>
+                                                        <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.status || 'OPEN'} onChange={e => { const nd = [...cdrfiData]; nd[idx].status = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
+                                                            <option value="OPEN">OPEN</option>
+                                                            <option value="CLOSED">CLOSED</option>
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <select className="form-control" style={{ padding: '4px 24px 4px 8px', width: '100%', minWidth: 100 }} value={row.priority || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].priority = e.target.value; setCdrfiData(nd); }} disabled={!editMode}>
+                                                            <option value="">—</option>
+                                                            <option value="High">High</option>
+                                                            <option value="Medium">Medium</option>
+                                                            <option value="Low">Low</option>
+                                                        </select>
+                                                    </td>
+                                                    <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.sentDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].sentDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><input type="text" className="form-control" style={{ padding: 4, width: '100%' }} value={row.seqArea || ''} onChange={e => { const nd = [...cdrfiData]; nd[idx].seqArea = e.target.value; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><AutoTextarea value={row.description || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].description = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><AutoTextarea value={row.response || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].response = val; nd[idx].status = val.trim() ? 'CLOSED' : 'OPEN'; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><DateInput className="form-control" style={{ padding: 4, width: '100%' }} value={row.receivedDate || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].receivedDate = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                    <td><AutoTextarea value={row.remarks || ''} onChange={val => { const nd = [...cdrfiData]; nd[idx].remarks = val; setCdrfiData(nd); }} disabled={!editMode} /></td>
+                                                </tr>
+                                            );
+                                        })
+                                    )}
                                     {cdrfiData.length === 0 && (
                                         <tr>
                                             <td colSpan={10} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--color-text-muted)' }}>No CDRFIs found. Add a custom row below.</td>

@@ -576,12 +576,17 @@ exports.downloadExcel = async (req, res) => {
             });
 
             sheet.views = [{ state: 'frozen', ySplit: 2, activeCell: 'A3' }];
+            return sheet;
         };
 
-        buildTemplateSheet(
+        const { orderBySkGroups } = require('../utils/rfiGrouping');
+        const { orderedItems: groupedRfis, spans: rfiSpans } = orderBySkGroups(rfis, rfi => rfi.caldimSk || rfi.skNumber || rfi.rfiNumber || rfi.id || '');
+        const { orderedItems: groupedCdrfis, spans: cdrfiSpans } = orderBySkGroups(cdrfis, cdrfi => cdrfi.caldimCdrfiNo || cdrfi.skNumber || cdrfi.id || '');
+
+        const rfiSheet = buildTemplateSheet(
             'RFI LOG',
             ['CALDIM SK', 'CLIENT RFI', 'STATUS', 'PRIORITY', 'SENT DATE', 'SEQ/AREA', 'DESCRIPTION', 'RESPONSE', 'RECEIVED DATE', 'REMARKS'],
-            rfis.map(rfi => [
+            groupedRfis.map(rfi => [
                 rfi.caldimSk || rfi.skNumber || rfi.rfiNumber || rfi.id || '',
                 rfi.clientRfiNumber || '',
                 (rfi.status || 'OPEN').toUpperCase(),
@@ -595,11 +600,16 @@ exports.downloadExcel = async (req, res) => {
             ]),
             [14, 16, 12, 12, 14, 18, 48, 36, 15, 28]
         );
+        for (const span of rfiSpans) {
+            if (span.count > 1) {
+                rfiSheet.mergeCells(span.startIdx + 3, 1, span.startIdx + span.count + 2, 1);
+            }
+        }
 
-        buildTemplateSheet(
+        const cdrfiSheet = buildTemplateSheet(
             'CDRFI LOG',
             ['CALDIM CDRFI', 'CLIENT CDRFI', 'STATUS', 'PRIORITY', 'SENT DATE', 'SEQ/AREA', 'DESCRIPTION', 'RESPONSE', 'RECEIVED DATE', 'REMARKS'],
-            cdrfis.map(cdrfi => [
+            groupedCdrfis.map(cdrfi => [
                 cdrfi.caldimCdrfiNo || cdrfi.skNumber || cdrfi.id || '',
                 cdrfi.clientCdrfiNo || cdrfi.clientRfiNumber || '',
                 (cdrfi.status || 'OPEN').toUpperCase(),
@@ -613,6 +623,11 @@ exports.downloadExcel = async (req, res) => {
             ]),
             [16, 16, 12, 12, 14, 18, 48, 36, 15, 28]
         );
+        for (const span of cdrfiSpans) {
+            if (span.count > 1) {
+                cdrfiSheet.mergeCells(span.startIdx + 3, 1, span.startIdx + span.count + 2, 1);
+            }
+        }
 
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="RFI_Log_${project.name}.xlsx"`);
