@@ -308,21 +308,23 @@ async function generateDrawingLogExcel(drawingLog, projectDetails, logoPath) {
                 }
             });
 
-            // Fetch SOW names
+            // Fetch SOW & Sequence names
             const project = await Project.findById(projectId).lean();
             if (project) {
                 const extractPrefix = (sowName) => {
+                    if (!sowName) return;
                     validSowNames.push(sowName.trim().toUpperCase());
                     const match = sowName.trim().toUpperCase().match(/^([A-Z\s_-]+?)\d+$/);
                     if (match) sowPrefixes.add(match[1].trim());
                 };
                 (project.scopeOfWork || []).forEach(sow => extractPrefix(sow.name));
                 (project.additionalScopeOfWork || []).forEach(sow => extractPrefix(sow.name));
+                (project.sequences || []).forEach(seq => extractPrefix(seq.name));
             }
 
-            // Fetch extractions
+            // Fetch extractions (including selected sequences)
             const drawingNumbers = drawings.map(d => d.drawingNumber).filter(Boolean);
-            const extractions = await DrawingExtraction.find({ projectId, 'extractedFields.drawingNumber': { $in: drawingNumbers } }).select('extractedFields.drawingNumber fileUrl storageGatewayPath createdAt').lean();
+            const extractions = await DrawingExtraction.find({ projectId, 'extractedFields.drawingNumber': { $in: drawingNumbers } }).select('extractedFields.drawingNumber sequences fileUrl storageGatewayPath createdAt').lean();
             extractions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
             extractions.forEach(e => {
                 const dwgNum = e.extractedFields?.drawingNumber;
@@ -337,27 +339,72 @@ async function generateDrawingLogExcel(drawingLog, projectDetails, logoPath) {
     }
 
     // ── Group Drawings by SOW ──
+    const normProjectName = (projectName || '').toLowerCase().trim();
+    const normSowKey = (raw) => {
+        if (!raw) return '';
+        let s = String(raw).trim();
+        // Strip trailing revision suffix like "_Rev_B", " Rev A", "-Rev0"
+        s = s.replace(/[\s_\-]+rev(?:ision)?[\s_\-]*[a-z0-9]+$/i, '').trim();
+        // Normalize alphanumeric and strip leading zeros in trailing/embedded numbers (SOW-04 / SOW-4 / SOW#04 -> sow4)
+        return s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/([a-z]+)0+(\d+)/g, '$1$2');
+    };
+    const formatFallbackSow = (raw) => {
+        let s = String(raw || '').trim().replace(/[\s_\-]+rev(?:ision)?[\s_\-]*[a-z0-9]+$/i, '').trim();
+        const m = s.match(/^(sow|seq|sequence)[\s#\-_]*0*(\d+)$/i);
+        if (m) return `${m[1].toUpperCase()}#${parseInt(m[2], 10)}`;
+        return s;
+    };
+
+    const canonicalSowMap = new Map();
+    validSowNames.forEach((name) => {
+        const k = normSowKey(name);
+        if (k && !canonicalSowMap.has(k)) {
+            canonicalSowMap.set(k, name);
+        }
+    });
+
+    const resolveCanonicalSow = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s || s.toLowerCase() === normProjectName) return '';
+        const k = normSowKey(s);
+        if (!k) return '';
+        if (canonicalSowMap.has(k)) return canonicalSowMap.get(k);
+        const formatted = formatFallbackSow(s);
+        canonicalSowMap.set(k, formatted);
+        return formatted;
+    };
+
     const groupedBySow = {};
-    
     // Always include a MASTER LOG with all drawings
     groupedBySow['MASTER LOG'] = [...drawings];
 
-    let hasSow = false;
-    drawings.forEach(d => {
+    const resolveDrawingSows = (d) => {
         const ext = extMap[d.drawingNumber];
+        const selected = Array.isArray(ext?.sequences)
+            ? ext.sequences.map(resolveCanonicalSow).filter(Boolean)
+            : [];
+        if (selected.length > 0) return Array.from(new Set(selected));
+
         const fullPath = ext ? (ext.storageGatewayPath || ext.fileUrl || '') : '';
-        let sowKey = resolveSowKey(fullPath, validSowNames, sowPrefixes);
-        if (sowKey) hasSow = true;
+        const fromPath = resolveSowKey(fullPath, validSowNames, sowPrefixes);
+        const canonical = resolveCanonicalSow(fromPath);
+        return canonical ? [canonical] : [];
+    };
+
+    let hasSow = false;
+    const drawingSowsList = drawings.map((d) => {
+        const sows = resolveDrawingSows(d);
+        if (sows.length > 0) hasSow = true;
+        return { d, sows };
     });
 
     if (hasSow) {
-        drawings.forEach(d => {
-            const ext = extMap[d.drawingNumber];
-            const fullPath = ext ? (ext.storageGatewayPath || ext.fileUrl || '') : '';
-            let sowKey = resolveSowKey(fullPath, validSowNames, sowPrefixes) || 'General';
-
-            if (!groupedBySow[sowKey]) groupedBySow[sowKey] = [];
-            groupedBySow[sowKey].push(d);
+        drawingSowsList.forEach(({ d, sows }) => {
+            const targets = sows.length > 0 ? sows : ['General'];
+            targets.forEach((sowKey) => {
+                if (!groupedBySow[sowKey]) groupedBySow[sowKey] = [];
+                groupedBySow[sowKey].push(d);
+            });
         });
     }
 
