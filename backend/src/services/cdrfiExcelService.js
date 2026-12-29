@@ -218,8 +218,12 @@ exports.generateCdrfiLogExcel = async (cdrfiExtractions, projectDetails, baseUrl
         const rowFill = isEvenGroup ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } } : { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
 
         const sentOnStr = item.sentOn ? (() => {
+            if (typeof item.sentOn === 'string' && /^\d{4}-\d{2}-\d{2}/.test(item.sentOn.trim())) {
+                const [y, m, dd] = item.sentOn.trim().split('T')[0].split('-');
+                return `${m}-${dd}-${y}`;
+            }
             const d = new Date(item.sentOn);
-            return isNaN(d) ? item.sentOn : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+            return isNaN(d) ? item.sentOn : `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}-${d.getUTCFullYear()}`;
         })() : '';
 
         const skNum = item.skNumber || '';
@@ -296,7 +300,14 @@ exports.generateCdrfiLogExcel = async (cdrfiExtractions, projectDetails, baseUrl
         statusCell.style = { font: { bold: true, size: 10, color: { argb: (isClosed || isOpen) ? 'FFFFFFFF' : 'FF000000' } }, fill: statusFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
         cursor++;
 
-        const closedOnStr = item.closedOn ? (() => { const d = new Date(item.closedOn); return isNaN(d) ? item.closedOn : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`; })() : '';
+        const closedOnStr = item.closedOn ? (() => {
+            if (typeof item.closedOn === 'string' && /^\d{4}-\d{2}-\d{2}/.test(item.closedOn.trim())) {
+                const [y, m, dd] = item.closedOn.trim().split('T')[0].split('-');
+                return `${m}-${dd}-${y}`;
+            }
+            const d = new Date(item.closedOn);
+            return isNaN(d) ? item.closedOn : `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}-${d.getUTCFullYear()}`;
+        })() : '';
         dataRow.getCell(cursor).value = closedOnStr;
         dataRow.getCell(cursor).style = { font: { size: 10 }, fill: rowFill, alignment: { vertical: 'middle', horizontal: 'center' }, border: commonBorder };
         cursor++;

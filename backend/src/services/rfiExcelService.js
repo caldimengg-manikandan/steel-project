@@ -211,13 +211,13 @@ exports.generateRfiLogExcel = async (rfiExtractions, projectDetails, baseUrl, is
 
     const formatDateCell = (val) => {
         if (!val) return '';
-        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
-            const [y, m, d] = val.trim().split('-');
-            return `${m}/${d}/${y}`;
+        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val.trim())) {
+            const [y, m, d] = val.trim().split('T')[0].split('-');
+            return `${m}-${d}-${y}`;
         }
         const d = new Date(val);
         if (isNaN(d)) return String(val);
-        return `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCDate()).padStart(2, '0')}/${d.getUTCFullYear()}`;
+        return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}-${d.getUTCFullYear()}`;
     };
 
     // ── Row rendering ─────────────────────────────────────────

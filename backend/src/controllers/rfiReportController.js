@@ -24,6 +24,19 @@ function formatIsoDate(val) {
     return isNaN(d.getTime()) ? String(val) : d.toISOString().split('T')[0];
 }
 
+function formatExcelDate(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (!s) return '';
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) return `${isoMatch[2]}-${isoMatch[3]}-${isoMatch[1]}`;
+    const slashMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (slashMatch) return `${slashMatch[1].padStart(2, '0')}-${slashMatch[2].padStart(2, '0')}-${slashMatch[3]}`;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}-${d.getUTCFullYear()}`;
+}
+
 function mapRfiExtractionsToRows(rfiExtractions) {
     const rfis = [];
     const seenRfiFiles = new Set();
@@ -591,11 +604,11 @@ exports.downloadExcel = async (req, res) => {
                 rfi.clientRfiNumber || '',
                 (rfi.status || 'OPEN').toUpperCase(),
                 rfi.priority || '',
-                formatIsoDate(rfi.sentDate || rfi.sentOn),
+                formatExcelDate(rfi.sentDate || rfi.sentOn),
                 rfi.seqArea || '',
                 rfi.description || '',
                 rfi.response || '',
-                formatIsoDate(rfi.receivedDate || rfi.closedOn),
+                formatExcelDate(rfi.receivedDate || rfi.closedOn),
                 rfi.remarks || '',
             ]),
             [14, 16, 12, 12, 14, 18, 48, 36, 15, 28]
@@ -614,11 +627,11 @@ exports.downloadExcel = async (req, res) => {
                 cdrfi.clientCdrfiNo || cdrfi.clientRfiNumber || '',
                 (cdrfi.status || 'OPEN').toUpperCase(),
                 cdrfi.priority || '',
-                formatIsoDate(cdrfi.sentDate || cdrfi.sentOn),
+                formatExcelDate(cdrfi.sentDate || cdrfi.sentOn),
                 cdrfi.seqArea || '',
                 cdrfi.description || '',
                 cdrfi.response || '',
-                formatIsoDate(cdrfi.receivedDate || cdrfi.closedOn),
+                formatExcelDate(cdrfi.receivedDate || cdrfi.closedOn),
                 cdrfi.remarks || '',
             ]),
             [16, 16, 12, 12, 14, 18, 48, 36, 15, 28]

@@ -320,6 +320,19 @@ exports.downloadExcel = async (req, res) => {
     }
 };
 
+function formatExcelDate(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (!s) return '';
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) return `${isoMatch[2]}-${isoMatch[3]}-${isoMatch[1]}`;
+    const slashMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (slashMatch) return `${slashMatch[1].padStart(2, '0')}-${slashMatch[2].padStart(2, '0')}-${slashMatch[3]}`;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}-${d.getUTCFullYear()}`;
+}
+
 exports.buildWeeklyReportWorkbook = async (projectId, report) => {
     if (!fs.existsSync(TEMPLATE_PATH)) {
         throw new Error(`Template not found at ${TEMPLATE_PATH}. Please provide the weekly_report_template.xlsx.`);
@@ -338,7 +351,7 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
     const summarySheet = workbook.getWorksheet('SUMMARY');
     if (summarySheet && report.summaryData) {
         const data = report.summaryData;
-        if (data.date) summarySheet.getCell('D3').value = data.date;
+        if (data.date) summarySheet.getCell('D3').value = formatExcelDate(data.date);
         if (data.projectName) summarySheet.getCell('D4').value = data.projectName;
         if (data.projectNo) summarySheet.getCell('M4').value = data.projectNo;
         if (data.clientName) summarySheet.getCell('D5').value = data.clientName;
@@ -449,7 +462,7 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
                 row.getCell(1).value = currentSNo++;
                 row.getCell(2).value = sow.description || '';
                 row.getCell(3).value = sow.change || '';
-                row.getCell(4).value = sow.receivedDate || '';
+                row.getCell(4).value = formatExcelDate(sow.receivedDate);
                 row.getCell(5).value = sow.remarks || '';
             }
 
@@ -477,11 +490,11 @@ exports.buildWeeklyReportWorkbook = async (projectId, report) => {
             row.getCell(1).value = sched.sNo || '';
             row.getCell(2).value = sched.seqArea || '';
             row.getCell(3).value = sched.status || '';
-            row.getCell(4).value = sched.plannedIfaDate || '';
-            row.getCell(5).value = sched.actualIfaDate || '';
-            row.getCell(6).value = sched.bfaReceivedDate || '';
-            row.getCell(7).value = sched.plannedFabDate || '';
-            row.getCell(8).value = sched.actualFabDate || '';
+            row.getCell(4).value = formatExcelDate(sched.plannedIfaDate);
+            row.getCell(5).value = formatExcelDate(sched.actualIfaDate);
+            row.getCell(6).value = formatExcelDate(sched.bfaReceivedDate);
+            row.getCell(7).value = formatExcelDate(sched.plannedFabDate);
+            row.getCell(8).value = formatExcelDate(sched.actualFabDate);
             row.getCell(9).value = sched.remarks || '';
 
             if (styleRow) {
@@ -616,7 +629,7 @@ const { logActivity, getActorFromReq } = require('../utils/logger');
         corDataToUse.forEach((corRow, index) => {
             const row = corSheet.getRow(startRow + index);
             row.getCell(1).value = corRow.cor || '';
-            row.getCell(2).value = corRow.date || '';
+            row.getCell(2).value = formatExcelDate(corRow.date);
             row.getCell(3).value = corRow.changeReference || '';
             row.getCell(4).value = corRow.corAmount || '';
             row.getCell(5).value = corRow.status || '';
@@ -656,7 +669,7 @@ const { logActivity, getActorFromReq } = require('../utils/logger');
             const row = transmittalSheet.getRow(startRow + index);
             row.getCell(1).value = index + 1;
             row.getCell(2).value = t.transmittalNo || '';
-            row.getCell(3).value = t.date || '';
+            row.getCell(3).value = formatExcelDate(t.date);
             row.getCell(4).value = t.appFab || '';
             row.getCell(5).value = t.numberOfSheets || '';
             row.getCell(6).value = t.seqArea || '';
