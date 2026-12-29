@@ -660,9 +660,32 @@ const { logActivity, getActorFromReq } = require('../utils/logger');
         let startRow = 3;
         const styleRow = transmittalSheet.getRow(startRow);
 
-        let transmittalsToUse = report.transmittalData || [];
+        const hasTrContent = (r) => Boolean(
+            String(r?.transmittalNo || '').trim() ||
+            String(r?.date || '').trim() ||
+            String(r?.appFab || '').trim() ||
+            String(r?.numberOfSheets || '').trim() ||
+            String(r?.seqArea || '').trim() ||
+            String(r?.remarks || '').trim()
+        );
+        let transmittalsToUse = (report.transmittalData || []).filter(hasTrContent);
+        const liveTransmittals = await getAutoFetchedTransmittals(projectId);
+        const mappedLive = liveTransmittals.map(t => ({
+            transmittalNo: t.transmittalNumber ? `TR-${String(t.transmittalNumber).padStart(3, '0')}` : (t.trackingNo || t.id || ''),
+            date: t.createdAt ? new Date(t.createdAt).toISOString().split('T')[0] : '',
+            appFab: t.appFab || '',
+            numberOfSheets: t.drawings ? t.drawings.length : '',
+            seqArea: t.sequences?.length > 0 ? t.sequences.join(', ') : '',
+            remarks: ''
+        }));
         if (transmittalsToUse.length === 0) {
-            transmittalsToUse = await getAutoFetchedTransmittals(projectId);
+            transmittalsToUse = mappedLive;
+        } else if (mappedLive.length > 0) {
+            const existingNos = new Set(transmittalsToUse.map(s => String(s.transmittalNo || '').trim().toUpperCase()).filter(Boolean));
+            mappedLive.forEach(lt => {
+                const no = String(lt.transmittalNo || '').trim().toUpperCase();
+                if (no && !existingNos.has(no)) transmittalsToUse.push(lt);
+            });
         }
 
         transmittalsToUse.forEach((t, index) => {

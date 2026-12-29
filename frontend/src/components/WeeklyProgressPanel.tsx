@@ -134,15 +134,32 @@ export default function WeeklyProgressPanel({ projectId, projectName, initialMod
                 }
                 setCorData(savedCorData);
 
-                let savedTransmittals = res.report.transmittalData || [];
-                if (savedTransmittals.length === 0 && res.autoFetch?.transmittals?.length > 0) {
-                    savedTransmittals = res.autoFetch.transmittals.map((t: any) => ({
-                        isCustomRow: false,
-                        transmittalNo: t.transmittalNumber ? `TR-${String(t.transmittalNumber).padStart(3, '0')}` : (t.trackingNo || t.id || ''),
-                        date: t.createdAt ? new Date(t.createdAt).toISOString().split('T')[0] : '',
-                        appFab: '', numberOfSheets: t.drawings ? t.drawings.length : '',
-                        seqArea: t.sequences?.length > 0 ? t.sequences.join(', ') : '', remarks: ''
-                    }));
+                const hasTransmittalContent = (r: any) => Boolean(
+                    String(r?.transmittalNo || '').trim() ||
+                    String(r?.date || '').trim() ||
+                    String(r?.appFab || '').trim() ||
+                    String(r?.numberOfSheets || '').trim() ||
+                    String(r?.seqArea || '').trim() ||
+                    String(r?.remarks || '').trim()
+                );
+                let savedTransmittals = (res.report.transmittalData || []).filter(hasTransmittalContent);
+                const liveTransmittals = (res.autoFetch?.transmittals || []).map((t: any) => ({
+                    isCustomRow: false,
+                    transmittalNo: t.transmittalNumber ? `TR-${String(t.transmittalNumber).padStart(3, '0')}` : (t.trackingNo || t.id || ''),
+                    date: t.createdAt ? new Date(t.createdAt).toISOString().split('T')[0] : '',
+                    appFab: t.appFab || '', numberOfSheets: t.drawings ? t.drawings.length : '',
+                    seqArea: t.sequences?.length > 0 ? t.sequences.join(', ') : '', remarks: ''
+                }));
+                if (savedTransmittals.length === 0) {
+                    savedTransmittals = liveTransmittals;
+                } else if (liveTransmittals.length > 0) {
+                    const existingNos = new Set(savedTransmittals.map((s: any) => String(s.transmittalNo || '').trim().toUpperCase()).filter(Boolean));
+                    liveTransmittals.forEach((lt: any) => {
+                        const no = String(lt.transmittalNo || '').trim().toUpperCase();
+                        if (no && !existingNos.has(no)) {
+                            savedTransmittals.push(lt);
+                        }
+                    });
                 }
                 setTransmittalData(savedTransmittals);
                 setCurrentReportId(res.report._id);
