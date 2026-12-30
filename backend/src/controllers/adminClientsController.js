@@ -61,12 +61,33 @@ async function updateClient(req, res) {
         return res.status(404).json({ error: 'Client not found.' });
     }
 
-    if (name !== undefined) client.name = name;
-    if (contacts !== undefined) client.contacts = contacts;
-    if (status !== undefined) client.status = status;
+    const changes = [];
+    if (name !== undefined && name !== client.name) {
+        changes.push(`Name ("${client.name}" -> "${name}")`);
+        client.name = name;
+    }
+    if (contacts !== undefined) {
+        const prevContacts = Array.isArray(client.contacts) ? client.contacts : [];
+        const nextContacts = Array.isArray(contacts) ? contacts : [];
+        const prevSnap = JSON.stringify(prevContacts.map(c => ({ name: c.name || '', email: c.email || '', phone: c.phone || '' })));
+        const nextSnap = JSON.stringify(nextContacts.map(c => ({ name: c.name || '', email: c.email || '', phone: c.phone || '' })));
+        if (prevSnap !== nextSnap) {
+            if (prevContacts.length !== nextContacts.length) {
+                changes.push(`Contacts (${prevContacts.length} -> ${nextContacts.length})`);
+            } else {
+                changes.push(`Contacts (${nextContacts.length} updated)`);
+            }
+        }
+        client.contacts = contacts;
+    }
+    if (status !== undefined && status !== client.status) {
+        changes.push(`Status ("${client.status}" -> "${status}")`);
+        client.status = status;
+    }
 
     await client.save();
-    await logActivity(getActorFromReq(req), 'Clients', `Updated client "${client.name}"`);
+    const detailText = changes.length > 0 ? changes.join(', ') : 'client details';
+    await logActivity(getActorFromReq(req), 'Clients', `Updated ${detailText} for client "${client.name}"`);
     res.json({ client });
 }
 

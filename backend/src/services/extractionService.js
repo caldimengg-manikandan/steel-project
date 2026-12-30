@@ -682,19 +682,24 @@ async function _callPythonBridge(pdfPath, originalFileName = '', clientName = ''
                 // Rule 2: If the bill of materials box is empty, the drawing description should be shown as DELETED.
                 console.log(`[Rastiron Rule 2] Empty Bill of Materials detected for "${fileName}". Description set to DELETED.`);
                 finalDescription = 'DELETED';
-            } else if (aiData.has_bom === false) {
-                // Rule 3: If there is no bill of materials box entirely:
-                // If it is a variant child drawing (e.g. B9A, B9B, B3A), inherit description from base parent (e.g. B9, B3).
+            } else if (aiData.has_bom === false || !finalDescription) {
+                // Rule 3: If there is no bill of materials box (or description is empty):
+                // If it is a variant child drawing (e.g. B5A, B5B, B3B, 3STR2A), inherit description from base parent (e.g. B5, B3, 3STR2).
                 if (!finalDescription && projectId) {
                     const { root: parentRoot, suffix } = getParentDrawingRoot(dwgCandidate);
                     if (suffix && parentRoot) {
                         try {
-                            const parentDoc = await DrawingExtraction.findOne({
+                            const findParent = () => DrawingExtraction.findOne({
                                 projectId,
                                 'extractedFields.drawingNumber': new RegExp(`^${parentRoot}$`, 'i'),
                                 'extractedFields.drawingTitle': { $nin: ['', null, 'DELETED'] },
                                 status: 'completed'
-                            }).lean();
+                            }).sort({ createdAt: -1 }).lean();
+                            let parentDoc = await findParent();
+                            if (!parentDoc) {
+                                await new Promise(r => setTimeout(r, 1500));
+                                parentDoc = await findParent();
+                            }
                             if (parentDoc && parentDoc.extractedFields && parentDoc.extractedFields.drawingTitle) {
                                 finalDescription = cleanRastironDescription(parentDoc.extractedFields.drawingTitle, false, parentRoot);
                                 console.log(`[Rastiron Rule 3 / Parent Inheritance] "${fileName}" inherited description "${finalDescription}" from base parent "${parentRoot}".`);
@@ -705,11 +710,45 @@ async function _callPythonBridge(pdfPath, originalFileName = '', clientName = ''
                     }
                 }
                 if (!finalDescription) {
-                    console.log(`[Rastiron Rule 3] No Bill of Materials box detected for "${fileName}". Description left empty.`);
-                    finalDescription = '';
+                    console.log(`[Rastiron Rule 3] No description/BOM detected for "${fileName}". Description set to DELETED.`);
+                    finalDescription = 'DELETED';
                 }
             } else {
                 finalDescription = cleanRastironDescription(finalDescription, false, dwgCandidate);
+            }
+
+            // Reverse inheritance: if this is a parent drawing with a valid description,
+            // backfill any already-uploaded child drawings (e.g. 3STR2A, 3STR2B uploaded before 3STR2_0)
+            if (!isErection && finalDescription && finalDescription.toUpperCase() !== 'DELETED' && projectId) {
+                const { root: myRoot, suffix: mySuffix } = getParentDrawingRoot(dwgCandidate);
+                if (!mySuffix && myRoot) {
+                    try {
+                        const childRegex = new RegExp(`^${myRoot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[A-Z]$`, 'i');
+                        const recentCutoff = new Date(Date.now() - 5 * 60 * 1000);
+                        const upd = await DrawingExtraction.updateMany(
+                            {
+                                projectId,
+                                'extractedFields.drawingNumber': childRegex,
+                                status: 'completed',
+                                $or: [
+                                    { 'extractedFields.drawingTitle': { $in: ['', null, 'DELETED'] } },
+                                    { createdAt: { $gte: recentCutoff } }
+                                ]
+                            },
+                            {
+                                $set: {
+                                    'extractedFields.drawingTitle': finalDescription,
+                                    'extractedFields.drawingDescription': finalDescription
+                                }
+                            }
+                        );
+                        if (upd.modifiedCount > 0) {
+                            console.log(`[Rastiron Reverse Inheritance] Parent "${myRoot}" backfilled description "${finalDescription}" to ${upd.modifiedCount} child drawing(s).`);
+                        }
+                    } catch (revErr) {
+                        console.warn('[Reverse Inheritance] Update failed:', revErr.message);
+                    }
+                }
             }
         }
 
@@ -769,6 +808,23 @@ function cleanRemarks(text) {
                 cleanLatestRev = sRev;
             }
         }
+        // Deduplicate repeated lines/phrases in finalDescription (e.g. stacked CAD text layers)
+        if (finalDescription) {
+            const seenDescLines = new Set();
+            const uniqueDescLines = [];
+            for (const ln of String(finalDescription).split(/\r?\n/)) {
+                const cleanLn = ln.replace(/\s+/g, ' ').trim();
+                if (!cleanLn) continue;
+                const key = cleanLn.toUpperCase();
+                if (!seenDescLines.has(key)) {
+                    seenDescLines.add(key);
+                    uniqueDescLines.push(cleanLn);
+                }
+            }
+            finalDescription = uniqueDescLines.join(' \n ').trim();
+            finalDescription = finalDescription.replace(/^(.{8,}?)(?:\s+\1)+$/is, '$1').trim();
+        }
+
         const fields = {
             drawingNumber: aiData.drawing_no || '',
             drawingTitle: finalDescription, 
