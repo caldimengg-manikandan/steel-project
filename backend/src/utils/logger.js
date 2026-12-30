@@ -25,6 +25,18 @@ function getActorFromReq(req) {
     return formatActorName(raw);
 }
 
+async function getProjectLabel(projectId) {
+    if (!projectId) return '';
+    try {
+        const Project = require('../models/Project');
+        const p = await Project.findById(projectId).select('name projectName').lean();
+        const label = p?.name || p?.projectName || '';
+        return label ? ` (Project: "${label}")` : '';
+    } catch (_) {
+        return '';
+    }
+}
+
 /**
  * Utility to log system activity
  * 
@@ -56,5 +68,6 @@ const logActivity = async (user, module, event) => {
 module.exports = {
     logActivity,
     formatActorName,
-    getActorFromReq
+    getActorFromReq,
+    getProjectLabel
 };

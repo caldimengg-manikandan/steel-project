@@ -6,7 +6,7 @@ const CdrfiExtraction = require('../models/CdrfiExtraction');
 const SystemSettings = require('../models/SystemSettings');
 const { generateCdrfiLogExcel } = require('../services/cdrfiExcelService');
 const { runCdrfiExtraction } = require('../services/cdrfiExtractionService');
-const { logActivity, getActorFromReq } = require('../utils/logger');
+const { logActivity, getActorFromReq, getProjectLabel } = require('../utils/logger');
 
 // Handle PDF uploads for CDRFI extraction
 exports.uploadCdrfiDrawing = async (req, res) => {
@@ -131,7 +131,7 @@ exports.uploadCdrfiDrawing = async (req, res) => {
         runCdrfiExtraction(doc._id, fileRef);
     }
 
-    const { logActivity, getActorFromReq } = require('../utils/logger');
+    const { logActivity, getActorFromReq, getProjectLabel } = require('../utils/logger');
     await logActivity(getActorFromReq(req), 'CDRFI', `Uploaded ${createdExtractions.length} CDRFI(s) to "${projectName}"`);
 
     res.status(202).json({
@@ -296,7 +296,7 @@ exports.updateCdrfiResponse = async (req, res) => {
 
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Updated response/remarks for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Updated response/remarks for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({ message: 'Response/Remarks saved.', rfi: extraction.rfis[idx] });
     } catch (err) {
@@ -336,7 +336,7 @@ exports.updateCdrfiStatus = async (req, res) => {
         }
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Updated status of CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1} to "${extraction.rfis[idx].status}"`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Updated status of CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1} to "${extraction.rfis[idx].status}"${await getProjectLabel(projectId)}`);
 
         res.json({ message: 'Status updated.', rfi: extraction.rfis[idx] });
     } catch (err) {
@@ -366,7 +366,7 @@ exports.editCdrfiQuestion = async (req, res) => {
         extraction.rfis[idx].description = description;
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Edited question for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Edited question for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
         res.json({ message: 'Question updated.', rfi: extraction.rfis[idx] });
     } catch (err) {
         console.error('[CdrfiController] editCdrfiQuestion error:', err);
@@ -403,7 +403,7 @@ exports.reorderCdrfiQuestions = async (req, res) => {
         extraction.rfis = reordered;
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Reordered CDRFI questions for "${extraction.originalFileName}"`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Reordered CDRFI questions for "${extraction.originalFileName}"${await getProjectLabel(projectId)}`);
         res.json({ message: 'CDRFI questions reordered.', rfis: extraction.rfis });
     } catch (err) {
         console.error('[CdrfiController] reorderCdrfiQuestions error:', err);
@@ -460,7 +460,7 @@ exports.deleteCdrfiExtraction = async (req, res) => {
             }
         }
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Deleted CDRFI extraction "${doc.originalFileName || id}"`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Deleted CDRFI extraction "${doc.originalFileName || id}"${await getProjectLabel(doc.projectId || projectId)}`);
 
         res.json({ message: 'CDRFI extraction deleted successfully.' });
     } catch (error) {
@@ -552,7 +552,7 @@ exports.uploadCdrfiResponseAttachment = async (req, res) => {
 
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Uploaded response attachment "${req.file.originalname}" for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Uploaded response attachment "${req.file.originalname}" for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({ 
             message: 'Attachment uploaded and CDRFI closed.', 
@@ -737,7 +737,7 @@ exports.deleteCdrfiResponseAttachment = async (req, res) => {
 
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Deleted response attachment for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Deleted response attachment for CDRFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({
             message: 'Attachment deleted successfully.',
@@ -811,7 +811,7 @@ exports.deleteCdrfiQuestion = async (req, res) => {
         extraction.rfis.splice(idx, 1);
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'CDRFI', `Deleted CDRFI question #${rfi.rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'CDRFI', `Deleted CDRFI question #${rfi.rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({
             message: 'Question deleted successfully.',

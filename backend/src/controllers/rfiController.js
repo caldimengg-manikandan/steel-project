@@ -6,7 +6,7 @@ const RfiExtraction = require('../models/RfiExtraction');
 const SystemSettings = require('../models/SystemSettings');
 const { generateRfiLogExcel } = require('../services/rfiExcelService');
 const { runRfiExtraction } = require('../services/rfiExtractionService');
-const { logActivity, getActorFromReq } = require('../utils/logger');
+const { logActivity, getActorFromReq, getProjectLabel } = require('../utils/logger');
 
 // Handle PDF uploads for RFI extraction
 exports.uploadRfiDrawing = async (req, res) => {
@@ -132,7 +132,7 @@ exports.uploadRfiDrawing = async (req, res) => {
         runRfiExtraction(doc._id, fileRef);
     }
 
-    const { logActivity, getActorFromReq } = require('../utils/logger');
+    const { logActivity, getActorFromReq, getProjectLabel } = require('../utils/logger');
     await logActivity(getActorFromReq(req), 'RFI', `Uploaded ${createdExtractions.length} RFI(s) to "${projectName}"`);
 
     res.status(202).json({
@@ -356,7 +356,7 @@ exports.updateRfiResponse = async (req, res) => {
 
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'RFI', `Updated response/remarks for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'RFI', `Updated response/remarks for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({ message: 'Response/Remarks saved.', rfi: extraction.rfis[idx] });
     } catch (err) {
@@ -396,7 +396,7 @@ exports.updateRfiStatus = async (req, res) => {
         }
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'RFI', `Updated status of RFI #${extraction.rfis[idx].rfiNumber || idx + 1} to "${extraction.rfis[idx].status}"`);
+        await logActivity(getActorFromReq(req), 'RFI', `Updated status of RFI #${extraction.rfis[idx].rfiNumber || idx + 1} to "${extraction.rfis[idx].status}"${await getProjectLabel(projectId)}`);
 
         res.json({ message: 'Status updated.', rfi: extraction.rfis[idx] });
     } catch (err) {
@@ -459,7 +459,7 @@ exports.deleteRfiExtraction = async (req, res) => {
             }
         }
 
-        await logActivity(getActorFromReq(req), 'RFI', `Deleted RFI extraction "${doc.originalFileName || id}"`);
+        await logActivity(getActorFromReq(req), 'RFI', `Deleted RFI extraction "${doc.originalFileName || id}"${await getProjectLabel(doc.projectId || projectId)}`);
 
         res.json({ message: 'RFI extraction deleted successfully.' });
     } catch (error) {
@@ -548,7 +548,7 @@ exports.uploadRfiResponseAttachment = async (req, res) => {
 
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'RFI', `Uploaded response attachment "${req.file.originalname}" for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'RFI', `Uploaded response attachment "${req.file.originalname}" for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({ 
             message: 'Attachment uploaded and RFI closed.', 
@@ -733,7 +733,7 @@ exports.deleteRfiResponseAttachment = async (req, res) => {
 
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'RFI', `Deleted response attachment for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'RFI', `Deleted response attachment for RFI #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({
             message: 'Attachment deleted successfully.',
@@ -807,7 +807,7 @@ exports.deleteRfiQuestion = async (req, res) => {
         extraction.rfis.splice(idx, 1);
         await extraction.save();
 
-        await logActivity(getActorFromReq(req), 'RFI', `Deleted RFI question #${rfi.rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'RFI', `Deleted RFI question #${rfi.rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({
             message: 'Question deleted successfully.',
@@ -855,7 +855,7 @@ exports.updateRfiQuestion = async (req, res) => {
         }
 
         await extraction.save();
-        await logActivity(getActorFromReq(req), 'RFI', `Updated RFI question #${extraction.rfis[idx].rfiNumber || idx + 1}`);
+        await logActivity(getActorFromReq(req), 'RFI', `Updated RFI question #${extraction.rfis[idx].rfiNumber || idx + 1}${await getProjectLabel(projectId)}`);
 
         res.json({
             message: 'Question updated successfully.',
@@ -895,7 +895,7 @@ exports.reorderRfiQuestions = async (req, res) => {
             extraction.set('rfis', list);
             extraction.markModified('rfis');
             await extraction.save();
-            await logActivity(getActorFromReq(req), 'RFI', `Reordered RFI questions in ${extraction.originalFileName}`);
+            await logActivity(getActorFromReq(req), 'RFI', `Reordered RFI questions in ${extraction.originalFileName}${await getProjectLabel(projectId)}`);
         }
 
         res.json({

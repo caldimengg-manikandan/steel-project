@@ -7,7 +7,7 @@ const SystemSettings = require('../models/SystemSettings');
 const exceljs = require('exceljs');
 const path = require('path');
 const fs = require('fs');
-const { logActivity, getActorFromReq } = require('../utils/logger');
+const { logActivity, getActorFromReq, getProjectLabel } = require('../utils/logger');
 
 function extractSkFromFilename(filename) {
     if (!filename) return '';
@@ -421,7 +421,7 @@ exports.saveReportDraft = async (req, res) => {
             );
         }
 
-        await logActivity(getActorFromReq(req), 'RFI Report', `Saved RFI report draft (Project ID: ${req.params.projectId})`);
+        await logActivity(getActorFromReq(req), 'RFI Report', `Saved RFI report draft${await getProjectLabel(req.params.projectId)}`);
 
         res.json({ success: true, report });
     } catch (error) {
@@ -451,7 +451,7 @@ exports.submitReport = async (req, res) => {
             );
         }
         
-        await logActivity(getActorFromReq(req), 'RFI Report', `Submitted RFI report (Project ID: ${req.params.projectId})`);
+        await logActivity(getActorFromReq(req), 'RFI Report', `Submitted RFI report${await getProjectLabel(req.params.projectId)}`);
 
         res.json({ success: true, report });
     } catch (error) {
@@ -463,8 +463,8 @@ exports.submitReport = async (req, res) => {
 exports.deleteReport = async (req, res) => {
     try {
         const { reportId } = req.params;
-        await RfiReport.findByIdAndDelete(reportId);
-        await logActivity(getActorFromReq(req), 'RFI Report', `Deleted RFI report (ID: ${reportId})`);
+        const deletedReport = await RfiReport.findByIdAndDelete(reportId);
+        await logActivity(getActorFromReq(req), 'RFI Report', `Deleted RFI report (ID: ${reportId})${await getProjectLabel(deletedReport?.projectId || req.params.projectId)}`);
         res.json({ success: true });
     } catch (error) {
         console.error('Error deleting RFI report:', error);
