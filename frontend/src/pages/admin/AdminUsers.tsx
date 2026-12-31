@@ -89,6 +89,37 @@ export default function AdminUsers() {
     });
     const [savingEdit, setSavingEdit] = useState(false);
 
+    const extractRelId = (val: any): string => {
+        if (!val) return '';
+        if (typeof val === 'object') return String(val._id || val.id || '');
+        return String(val);
+    };
+
+    const normalizeDivision = (val: any): string => {
+        const s = String(val || '').trim().toLowerCase();
+        if (s === 'sds2') return 'SDS2';
+        if (s === 'tekla') return 'Tekla';
+        return val ? String(val).trim() : '';
+    };
+
+    const openEditUser = (targetUser: User) => {
+        setEditTarget(targetUser);
+        setEditForm({
+            displayName: targetUser.displayName || '',
+            employeeId: targetUser.employeeId || '',
+            email: targetUser.email || '',
+            role: (targetUser.role as any) || 'team_member',
+            password: '',
+            division: normalizeDivision(targetUser.division),
+            project_manager: extractRelId(targetUser.project_manager),
+            assistant_project_manager: extractRelId(targetUser.assistant_project_manager),
+            assistant_team_lead: extractRelId((targetUser as any).assistant_team_lead),
+            team_lead: Array.isArray(targetUser.team_lead)
+                ? targetUser.team_lead.map(extractRelId).filter(Boolean)
+                : (extractRelId(targetUser.team_lead) ? [extractRelId(targetUser.team_lead)] : [])
+        });
+    };
+
     const [showCreate, setShowCreate] = useState(false);
     const [showBulk, setShowBulk] = useState(false);
     const [form, setForm] = useState<CreateUserForm>(DEFAULT_FORM);
@@ -456,20 +487,7 @@ export default function AdminUsers() {
                                                  </button>
                                                  <button
                                                      className="btn btn-secondary btn-sm"
-                                                     onClick={() => {
-                                                         setEditTarget(u);
-                                                         setEditForm({
-                                                             displayName: u.displayName || '',
-                                                             employeeId: u.employeeId || '',
-                                                             email: u.email || '',
-                                                             role: (u.role as any) || 'team_member',
-                                                             password: '',
-                                                             division: u.division || '',
-                                                             project_manager: typeof u.project_manager === 'object' ? (u.project_manager as any)?._id : (u.project_manager || ''),
-                                                             assistant_project_manager: typeof u.assistant_project_manager === 'object' ? (u.assistant_project_manager as any)?._id : (u.assistant_project_manager || ''),
-                                                             team_lead: Array.isArray(u.team_lead) ? u.team_lead.map(tl => typeof tl === 'object' ? (tl as any)._id : tl) : (typeof u.team_lead === 'object' ? [(u.team_lead as any)._id] : (u.team_lead ? [u.team_lead as string] : []))
-                                                         });
-                                                     }}
+                                                     onClick={() => openEditUser(u)}
                                                      title="Edit User & Role"
                                                  >
                                                      <IconEdit /> Edit
@@ -1149,18 +1167,7 @@ export default function AdminUsers() {
                                         onClick={() => {
                                             const target = viewingUser;
                                             setViewingUser(null);
-                                            setEditTarget(target);
-                                            setEditForm({
-                                                displayName: target.displayName || '',
-                                                employeeId: target.employeeId || '',
-                                                email: target.email || '',
-                                                role: (target.role as any) || 'team_member',
-                                                password: '',
-                                                division: target.division || '',
-                                                project_manager: typeof target.project_manager === 'object' ? (target.project_manager as any)?._id : (target.project_manager || ''),
-                                                assistant_project_manager: typeof target.assistant_project_manager === 'object' ? (target.assistant_project_manager as any)?._id : (target.assistant_project_manager || ''),
-                                                team_lead: Array.isArray(target.team_lead) ? target.team_lead.map(tl => typeof tl === 'object' ? (tl as any)._id : tl) : (typeof target.team_lead === 'object' ? [(target.team_lead as any)._id] : (target.team_lead ? [target.team_lead as string] : []))
-                                            });
+                                            openEditUser(target);
                                         }}
                                     >
                                         <IconEdit /> Edit User
